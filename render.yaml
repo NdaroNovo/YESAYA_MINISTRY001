@@ -18,7 +18,7 @@ services:
       - key: APP_ENV
         value: production
       - key: DATABASE_URL
-        sync: false
+        sync: false # Aiven: bandika "Service URI" kama ilivyo (mysql://...?ssl-mode=REQUIRED)
       - key: SECRET_KEY
         generateValue: true
       - key: CORS_ORIGINS

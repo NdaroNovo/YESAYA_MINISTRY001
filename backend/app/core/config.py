@@ -3,7 +3,9 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -17,6 +19,10 @@ class Settings(BaseSettings):
     app_env: str = "development"
 
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'yesaya_dev.db').as_posix()}"
+    # MySQL za mtandaoni (Aiven, TiDB, PlanetScale...) zinalazimisha SSL.
+    # Inawashwa yenyewe URL ikiwa na "ssl-mode=REQUIRED"; DATABASE_SSL_CA ni njia ya cheti (hiari).
+    database_ssl: bool = False
+    database_ssl_ca: str = ""
 
     secret_key: str = DEV_SECRET_KEY
     jwt_algorithm: str = "HS256"
@@ -47,6 +53,31 @@ class Settings(BaseSettings):
 
     # Aina za matoleo za mwanzo (na asilimia zake) zinazowekwa kwenye database mpya
     default_offering_types_file: Path = BACKEND_DIR / "data" / "default_offering_types.json"
+
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, url: str) -> str:
+        """Inakubali URL ya MySQL kama watoa huduma wanavyoitoa (mf. Aiven: mysql://...?ssl-mode=REQUIRED)."""
+        url = url.strip()
+        if url.startswith("mysql://"):
+            url = "mysql+pymysql://" + url[len("mysql://") :]
+        if not url.startswith("mysql+pymysql://"):
+            return url
+        parts = urlsplit(url)
+        query = [(k, v) for k, v in parse_qsl(parts.query) if k.lower() not in {"ssl-mode", "sslmode", "ssl_mode"}]
+        if "charset" not in {k for k, _ in query}:
+            query.append(("charset", "utf8mb4"))
+        return urlunsplit(parts._replace(query=urlencode(query)))
+
+    @model_validator(mode="before")
+    @classmethod
+    def enable_ssl_from_url(cls, data: object) -> object:
+        """URL yenye ssl-mode=REQUIRED (kama ya Aiven) inawasha SSL hata DATABASE_SSL isipowekwa."""
+        if isinstance(data, dict):
+            url = str(next((v for k, v in data.items() if k.lower() == "database_url"), ""))
+            if "ssl-mode=required" in url.lower() or "sslmode=require" in url.lower():
+                data.setdefault("database_ssl", True)
+        return data
 
     @model_validator(mode="after")
     def check_production_secret(self) -> "Settings":

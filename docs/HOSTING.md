@@ -50,6 +50,9 @@ Kusasisha: `git pull && docker compose up -d --build` (migrations zinaendeshwa k
 
 1. Tengeneza MySQL 8 (utf8mb4) kwa mtoa huduma yeyote, upate:
    `mysql+pymysql://USER:PASSWORD@HOST:3306/DBNAME?charset=utf8mb4`
+   - **Aiven (bure):** aiven.io → Create service → MySQL → Free plan. Nakili **Service URI**
+     (`mysql://avnadmin:...@...aivencloud.com:PORT/defaultdb?ssl-mode=REQUIRED`) na uibandike kama ilivyo:
+     backend inaigeuza yenyewe na kuwasha SSL.
 2. Weka code kwenye GitHub/GitLab.
 3. Render Dashboard → **Blueprints** → **New Blueprint Instance** → chagua repo.
    Render itasoma `render.yaml` na kuunda huduma mbili:
