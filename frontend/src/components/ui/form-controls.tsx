@@ -130,24 +130,68 @@ export function CountStepper({
   )
 }
 
-/** Kisanduku cha kiasi cha pesa chenye kifupi cha sarafu mbele (mf. TZS). */
-export const MoneyInput = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement> & { currency: string }>(
-  ({ currency, className, ...props }, ref) => (
+/** "1234567.5" -> "1,234,567.5" (kwa kuonyesha wakati wa kuandika; desimali zinabaki kama zilivyoandikwa). */
+export function groupThousands(raw: string): string {
+  const [whole, decimals] = raw.split(".")
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+  return decimals === undefined ? grouped : `${grouped}.${decimals}`
+}
+
+/** Maandishi yoyote -> namba safi ya kutuma API ("1,000,000.50" -> "1000000.50"); desimali 2 tu. */
+export function cleanAmount(text: string): string {
+  const [whole = "", ...rest] = text.replace(/[^\d.]/g, "").split(".")
+  const digits = whole.replace(/^0+(?=\d)/, "")
+  return rest.length ? `${digits || "0"}.${rest.join("").slice(0, 2)}` : digits
+}
+
+/**
+ * Kisanduku cha kiasi cha pesa chenye kifupi cha sarafu mbele (mf. TSh).
+ * Kinaweka koma za maelfu wakati wa kuandika (1,000,000) lakini `value`/`onValueChange` ni namba safi ("1000000").
+ */
+export function MoneyInput({
+  currency,
+  value,
+  onValueChange,
+  className,
+  ...props
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
+  currency: string
+  value: string
+  onValueChange: (value: string) => void
+}) {
+  const onChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target
+    // Hesabu tarakimu zilizo kabla ya kishale, ili kishale kibaki mahali pake baada ya koma kuongezwa/kuondolewa.
+    const caret = input.selectionStart ?? input.value.length
+    const digitsBefore = input.value.slice(0, caret).replace(/[^\d.]/g, "").length
+    const raw = cleanAmount(input.value)
+    onValueChange(raw)
+    const display = groupThousands(raw)
+    requestAnimationFrame(() => {
+      let position = 0
+      for (let seen = 0; position < display.length && seen < digitsBefore; position++) {
+        if (/[\d.]/.test(display[position])) seen++
+      }
+      input.setSelectionRange(position, position)
+    })
+  }
+  return (
     <div className="relative">
       <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center border-r px-2.5 text-xs font-semibold text-muted-foreground">
         {currency}
       </span>
       <input
-        ref={ref}
-        type="number"
+        type="text"
         inputMode="decimal"
+        autoComplete="off"
+        value={groupThousands(value)}
+        onChange={onChange}
         className={cn(CONTROL_CLASSES, "tabular h-10 pl-14 text-base font-semibold md:text-base", className)}
         {...props}
       />
     </div>
-  ),
-)
-MoneyInput.displayName = "MoneyInput"
+  )
+}
 
 export function FormError({ message }: { message: string | null | undefined }) {
   if (!message) return null

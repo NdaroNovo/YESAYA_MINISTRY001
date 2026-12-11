@@ -47,9 +47,11 @@
 }
 
 @media print {
+  /* Pambizo 0: kivinjari hakiandiki kichwa/kijachini chake (link, tarehe, namba za ukurasa).
+     Nafasi ya pembeni inawekwa ndani ya ukurasa (mf. .print-frame ya ripoti). */
   @page {
     size: A4;
-    margin: 12mm;
+    margin: 0;
   }
   html {
     font-size: 12px;

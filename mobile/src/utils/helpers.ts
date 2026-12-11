@@ -17,6 +17,20 @@ export function formatMoney(amount: number | string | undefined): string {
   return val.toLocaleString(getMessages().common.numberLocale, { maximumFractionDigits: 2 });
 }
 
+/** "1234567.5" -> "1,234,567.5": koma za maelfu wakati wa kuandika kiasi. */
+export function groupThousands(raw: string): string {
+  const [whole, decimals] = raw.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return decimals === undefined ? grouped : `${grouped}.${decimals}`;
+}
+
+/** Maandishi yoyote -> namba safi ya kutuma API ("1,000,000.50" -> "1000000.50"). */
+export function cleanAmount(text: string): string {
+  const [whole = "", ...rest] = text.replace(/[^\d.]/g, "").split(".");
+  const digits = whole.replace(/^0+(?=\d)/, "");
+  return rest.length ? `${digits || "0"}.${rest.join("").slice(0, 2)}` : digits;
+}
+
 export function getRoleLabel(role: string): string {
   return getMessages().roles[role] || role;
 }

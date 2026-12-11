@@ -7,6 +7,7 @@ import { DataTable } from "@/components/shared/data-table"
 import { LocationDisplay } from "@/components/shared/location-display"
 import { EMPTY_LOCATION, LocationCascade, type LocationValue } from "@/components/shared/location-cascade"
 import { LoadingState, Notice, PageHeader, RowActions, SummaryBox } from "@/components/shared/page-parts"
+import { PeriodFilter } from "@/components/shared/period-filter"
 import { RecordFilters, type RecordFilterValues } from "@/components/shared/record-filters"
 import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
@@ -15,9 +16,11 @@ import { Modal } from "@/components/ui/modal"
 import { useCrudForm } from "@/hooks/use-crud-form"
 import { locationFromFilters, locationOfRecord, useHasChurches, useOpenFormFromQuery } from "@/hooks/use-record-form"
 import { locationPayload, useGeolocation } from "@/hooks/use-geolocation"
+import { usePeriod } from "@/hooks/use-period"
 import { useResourceList } from "@/hooks/use-resource-list"
+import { periodRange } from "@/lib/period"
 import { evangelismService } from "@/lib/api/services"
-import { CURRENT_YEAR, formatNumber, recordDateLabel, recordDateValue, todayIso } from "@/lib/format"
+import { formatNumber, recordDateLabel, recordDateValue, todayIso } from "@/lib/format"
 import { useAuth } from "@/providers/auth-provider"
 import { useI18n } from "@/providers/language-provider"
 import type { EvangelismRecord } from "@/types/api"
@@ -44,7 +47,7 @@ const EMPTY_FORM = {
   comments: "",
 }
 
-const EMPTY_FILTERS: RecordFilterValues = { jimbo: "", mtaa: "", church: "", year: String(CURRENT_YEAR), month: "" }
+const EMPTY_FILTERS: RecordFilterValues = { jimbo: "", mtaa: "", church: "" }
 
 export default function EvangelismPage() {
   return (
@@ -60,8 +63,9 @@ function EvangelismScreen() {
   const canEdit = can("church_leader")
   const location = useGeolocation()
   const [filters, setFilters] = useState<RecordFilterValues>(EMPTY_FILTERS)
+  const [period, setPeriod] = usePeriod()
   const { hasChurches, loading: checkingChurches } = useHasChurches()
-  const { data: records, loading, error, reload } = useResourceList(evangelismService, { ...filters })
+  const { data: records, loading, error, reload } = useResourceList(evangelismService, { ...filters, ...periodRange(period) })
   const crud = useCrudForm(evangelismService, EMPTY_FORM, reload)
   const setLocation = useCallback((value: LocationValue) => crud.setField("location", value), [crud.setField])
 
@@ -124,6 +128,8 @@ function EvangelismScreen() {
           {t.common.firstSuffix}
         </Notice>
       )}
+
+      <PeriodFilter value={period} onChange={setPeriod} className="rounded-lg border bg-white p-2 shadow-sm" />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {COUNT_FIELDS.map((key) => (
@@ -193,6 +199,7 @@ function EvangelismScreen() {
         description={t.forms.orderHint}
         icon={<BookOpen />}
         onClose={crud.close}
+        draft={crud.draft}
         formId="evangelism-form"
         saving={crud.saving || location.loading}
         size="lg"

@@ -1,7 +1,10 @@
 "use client"
 
 import { useEffect } from "react"
-import { X } from "lucide-react"
+import { History, X } from "lucide-react"
+import type { DraftState } from "@/hooks/use-crud-form"
+import { timeAgo } from "@/lib/format"
+import { formDrafts } from "@/lib/storage/form-draft-storage"
 import { cn } from "@/lib/cn"
 import { useI18n } from "@/providers/language-provider"
 import { Button } from "./button"
@@ -14,6 +17,8 @@ interface ModalProps {
   description?: string
   /** Ikoni ndogo pembeni ya kichwa (mf. <HandHeart />) */
   icon?: React.ReactNode
+  /** Rasimu ya fomu (kutoka `useCrudForm`): inaonyesha ujumbe na kitufe cha kuifuta */
+  draft?: DraftState | null
   onClose: () => void
   children: React.ReactNode
   size?: keyof typeof SIZES
@@ -24,7 +29,7 @@ interface ModalProps {
   saveLabel?: string
 }
 
-export function Modal({ open, title, description, icon, onClose, children, size = "md", formId, saving, saveDisabled, saveLabel }: ModalProps) {
+export function Modal({ open, title, description, icon, draft, onClose, children, size = "md", formId, saving, saveDisabled, saveLabel }: ModalProps) {
   const { t } = useI18n()
 
   useEffect(() => {
@@ -65,6 +70,7 @@ export function Modal({ open, title, description, icon, onClose, children, size 
             <X className="h-4 w-4" />
           </button>
         </div>
+        {draft && <DraftBar draft={draft} />}
         <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {formId && (
           <div className="flex justify-end gap-2 border-t bg-muted/30 px-5 py-3">
@@ -77,6 +83,28 @@ export function Modal({ open, title, description, icon, onClose, children, size 
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Ujumbe wa rasimu: imerejeshwa (ya zamani) au inahifadhiwa sasa, pamoja na kitufe cha kuifuta. */
+function DraftBar({ draft }: { draft: DraftState }) {
+  const { t } = useI18n()
+  const hours = formDrafts.hoursToLive()
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-5 py-2 text-xs",
+        draft.restored ? "bg-amber-50 text-amber-900" : "bg-slate-50 text-muted-foreground",
+      )}
+    >
+      <History className="h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0 flex-1">
+        {draft.restored ? t.drafts.restored(timeAgo(new Date(draft.savedAt).toISOString()), hours) : t.drafts.saved(hours)}
+      </span>
+      <button type="button" onClick={draft.discard} className="font-medium text-red-600 hover:underline">
+        {t.drafts.discard}
+      </button>
     </div>
   )
 }

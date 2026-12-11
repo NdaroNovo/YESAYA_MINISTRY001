@@ -54,6 +54,7 @@ export function useChurchForm(onSaved: () => void) {
       title={crud.editingId ? t.churches.edit : t.churches.add}
       description={t.forms.orderHint}
       onClose={crud.close}
+        draft={crud.draft}
       formId="church-form"
       saving={crud.saving}
       size="lg"

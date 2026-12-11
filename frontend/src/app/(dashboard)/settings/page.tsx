@@ -146,6 +146,7 @@ export default function SettingsPage() {
         open={crud.open}
         title={crud.editingId ? t.settings.editType : t.settings.newType}
         onClose={crud.close}
+        draft={crud.draft}
         formId="offering-type-form"
         saving={crud.saving}
         saveDisabled={!totalIs100}

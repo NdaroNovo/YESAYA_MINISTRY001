@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy import Select, select
 
@@ -19,13 +20,15 @@ from app.services.base_service import BaseService
 
 @dataclass(frozen=True)
 class RecordFilters:
-    """Vichujio vya taarifa: kwa kanisa, mtaa, jimbo, mwaka na mwezi."""
+    """Vichujio vya taarifa: kwa kanisa, mtaa, jimbo, mwaka/mwezi, na kipindi cha tarehe (siku, wiki, maalum...)."""
 
     church: int | None = None
     mtaa: int | None = None
     jimbo: int | None = None
     year: int | None = None
     month: int | None = None
+    date_from: date | None = None
+    date_to: date | None = None
 
     def apply(self, query: Select, model) -> Select:
         if self.church:
@@ -38,6 +41,10 @@ class RecordFilters:
             query = query.where(model.year == self.year)
         if self.month:
             query = query.where(model.month == self.month)
+        if self.date_from:
+            query = query.where(model.record_date >= self.date_from)
+        if self.date_to:
+            query = query.where(model.record_date <= self.date_to)
         return query
 
 

@@ -62,7 +62,10 @@ class RecordPeriodInput(BaseModel):
             if not 2000 <= self.record_date.year <= 2100:
                 raise ValueError(t("record.date_invalid"))
             self.month, self.year = self.record_date.month, self.record_date.year
-        elif self._period_required and (self.month is None or self.year is None):
+        elif self.month is not None and self.year is not None:
+            # Wateja wa zamani (mwezi + mwaka tu): tarehe inakuwa siku ya kwanza ya mwezi, ili vichujio vya tarehe viipate.
+            self.record_date = date(self.year, self.month, 1)
+        elif self._period_required:
             raise ValueError(t("record.date_required"))
         return self
 

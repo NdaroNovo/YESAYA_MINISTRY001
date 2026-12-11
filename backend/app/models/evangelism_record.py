@@ -19,7 +19,7 @@ class EvangelismRecord(TimestampMixin, LocationMixin, Base):
     church_id: Mapped[int] = mapped_column(ForeignKey("churches.id", ondelete="CASCADE"), index=True)
     recorded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     # Tarehe kamili aliyochagua mtumiaji (mwezi na mwaka vinatokana nayo); tupu kwa taarifa za zamani.
-    record_date: Mapped[date | None] = mapped_column(Date)
+    record_date: Mapped[date | None] = mapped_column(Date, index=True)
     month: Mapped[int] = mapped_column(SmallInteger)
     year: Mapped[int] = mapped_column(Integer, index=True)
     baptized: Mapped[int] = mapped_column(Integer, default=0)

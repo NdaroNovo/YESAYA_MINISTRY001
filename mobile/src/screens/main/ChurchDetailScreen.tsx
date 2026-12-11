@@ -17,7 +17,7 @@ import { evangelismApi, offeringApi, offeringTypeApi, churchApi } from "../../ap
 import { useAuthStore } from "../../store/authStore";
 import { colors } from "../../theme/colors";
 import { typography } from "../../theme/typography";
-import { formatMoney, monthName, monthOptions, roleAtLeast, apiErrorMessage } from "../../utils/helpers";
+import { formatMoney, monthName, monthOptions, roleAtLeast, apiErrorMessage, groupThousands, cleanAmount } from "../../utils/helpers";
 import { useI18n, getMessages } from "../../i18n";
 import { useLocation } from "../../hooks/useLocation";
 import type { EvangelismRecord, Offering, OfferingType, Church } from "../../types";
@@ -415,7 +415,7 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
                     onChange={(v) => setOffForm({ ...offForm, offering_type: v })}
                     emptyText={t.churchDetail.offTypesEmpty}
                   />
-                  <Input label={t.churchDetail.amountTshRequired} value={offForm.amount} onChangeText={(text) => setOffForm({ ...offForm, amount: text })} keyboardType="numeric" placeholder="0" />
+                  <Input label={t.churchDetail.amountTshRequired} value={groupThousands(offForm.amount)} onChangeText={(text) => setOffForm({ ...offForm, amount: cleanAmount(text) })} keyboardType="decimal-pad" placeholder="0" />
                   <SelectPicker label={t.fields.month} options={monthChoices} value={offForm.month} onChange={(v) => setOffForm({ ...offForm, month: v })} />
                   <SelectPicker label={t.fields.year} options={YEAR_OPTIONS} value={offForm.year} onChange={(v) => setOffForm({ ...offForm, year: v })} />
                   <Input label={t.fields.comments} value={offForm.notes} onChangeText={(text) => setOffForm({ ...offForm, notes: text })} placeholder={t.churchDetail.detailsPlaceholder} />

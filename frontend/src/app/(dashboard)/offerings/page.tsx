@@ -6,6 +6,7 @@ import { Check, HandCoins, Plus } from "lucide-react"
 import { DataTable } from "@/components/shared/data-table"
 import { EMPTY_LOCATION, LocationCascade, type LocationValue } from "@/components/shared/location-cascade"
 import { LoadingState, Notice, PageHeader, RowActions, SummaryBox } from "@/components/shared/page-parts"
+import { PeriodFilter } from "@/components/shared/period-filter"
 import { RecordFilters, type RecordFilterValues } from "@/components/shared/record-filters"
 import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
@@ -14,11 +15,13 @@ import { Modal } from "@/components/ui/modal"
 import { useCrudForm } from "@/hooks/use-crud-form"
 import { locationFromFilters, locationOfRecord, useHasChurches, useOpenFormFromQuery } from "@/hooks/use-record-form"
 import { locationPayload, useGeolocation } from "@/hooks/use-geolocation"
+import { usePeriod } from "@/hooks/use-period"
 import { useResourceList } from "@/hooks/use-resource-list"
+import { periodRange } from "@/lib/period"
 import { offeringService, offeringTypeService } from "@/lib/api/services"
 import { appConfig } from "@/lib/config"
 import { cn } from "@/lib/cn"
-import { CURRENT_YEAR, formatMoney, recordDateLabel, recordDateValue, todayIso } from "@/lib/format"
+import { formatMoney, recordDateLabel, recordDateValue, todayIso } from "@/lib/format"
 import { useAuth } from "@/providers/auth-provider"
 import { useI18n } from "@/providers/language-provider"
 import type { Offering } from "@/types/api"
@@ -31,7 +34,7 @@ const EMPTY_FORM = {
   notes: "",
 }
 
-const EMPTY_FILTERS: RecordFilterValues = { jimbo: "", mtaa: "", church: "", year: String(CURRENT_YEAR), month: "" }
+const EMPTY_FILTERS: RecordFilterValues = { jimbo: "", mtaa: "", church: "" }
 
 export default function OfferingsPage() {
   return (
@@ -47,10 +50,11 @@ function OfferingsScreen() {
   const canEdit = can("church_leader")
   const location = useGeolocation()
   const [filters, setFilters] = useState<RecordFilterValues>(EMPTY_FILTERS)
+  const [period, setPeriod] = usePeriod()
   const [typeFilter, setTypeFilter] = useState("")
   const { hasChurches, loading: checkingChurches } = useHasChurches()
   const { data: types } = useResourceList(offeringTypeService)
-  const { data: offerings, loading, error, reload } = useResourceList(offeringService, { ...filters })
+  const { data: offerings, loading, error, reload } = useResourceList(offeringService, { ...filters, ...periodRange(period) })
   const crud = useCrudForm(offeringService, EMPTY_FORM, reload)
   const setLocation = useCallback((value: LocationValue) => crud.setField("location", value), [crud.setField])
 
@@ -115,6 +119,8 @@ function OfferingsScreen() {
           {t.common.firstSuffix}
         </Notice>
       )}
+
+      <PeriodFilter value={period} onChange={setPeriod} className="rounded-lg border bg-white p-2 shadow-sm" />
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <SummaryBox label={t.offerings.total} value={formatMoney(totals.amount)} />
@@ -188,6 +194,7 @@ function OfferingsScreen() {
         description={t.forms.orderHint}
         icon={<HandCoins />}
         onClose={crud.close}
+        draft={crud.draft}
         formId="offering-form"
         saving={crud.saving || location.loading}
         size="lg"
@@ -256,12 +263,10 @@ function OfferingsScreen() {
             <MoneyInput
               required
               currency={appConfig.currency}
-              min={1}
-              step="0.01"
               placeholder="0"
               aria-label={t.offerings.amountInput(appConfig.currency)}
               value={crud.form.amount}
-              onChange={(e) => crud.setField("amount", e.target.value)}
+              onValueChange={(value) => crud.setField("amount", value)}
             />
             {selectedType && amount > 0 && (
               <div className="grid grid-cols-2 overflow-hidden rounded-lg border bg-white text-sm">

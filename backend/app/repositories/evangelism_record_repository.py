@@ -19,7 +19,7 @@ class EvangelismRecordRepository(BaseRepository[EvangelismRecord]):
                 selectinload(EvangelismRecord.church).selectinload(Church.mtaa).selectinload(Mtaa.jimbo),
                 selectinload(EvangelismRecord.recorded_by),
             )
-            .order_by(EvangelismRecord.year.desc(), EvangelismRecord.month.desc(), Church.name)
+            .order_by(EvangelismRecord.record_date.desc(), EvangelismRecord.id.desc())
         )
 
     def period_taken(self, church_id: int, month: int, year: int, exclude_id: int | None = None) -> bool:

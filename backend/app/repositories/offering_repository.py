@@ -19,5 +19,5 @@ class OfferingRepository(BaseRepository[Offering]):
                 selectinload(Offering.church).selectinload(Church.mtaa).selectinload(Mtaa.jimbo),
                 selectinload(Offering.offering_type),
             )
-            .order_by(Offering.year.desc(), Offering.month.desc(), Church.name)
+            .order_by(Offering.record_date.desc(), Offering.id.desc())
         )

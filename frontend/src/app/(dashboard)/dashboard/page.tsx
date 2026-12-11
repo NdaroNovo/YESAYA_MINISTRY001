@@ -4,12 +4,15 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Activity, Banknote, Building2, CheckCircle2, Church, Circle, Droplets, HeartHandshake, MapPin, Users } from "lucide-react"
+import { PeriodFilter } from "@/components/shared/period-filter"
 import { LoadingState, PageHeader, StatCard } from "@/components/shared/page-parts"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FormError } from "@/components/ui/form-controls"
+import { usePeriod } from "@/hooks/use-period"
 import { systemService } from "@/lib/api/services"
+import { describePeriod, periodRange } from "@/lib/period"
 import { errorMessage } from "@/lib/error-message"
-import { formatMoney, formatNumber, monthName, monthShortName, periodLabel, timeAgo } from "@/lib/format"
+import { formatMoney, formatNumber, monthName, monthShortName, timeAgo } from "@/lib/format"
 import { useAuth } from "@/providers/auth-provider"
 import { useI18n } from "@/providers/language-provider"
 import type { DashboardStats } from "@/types/api"
@@ -19,19 +22,27 @@ export default function DashboardPage() {
   const { t } = useI18n()
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [period, setPeriod] = usePeriod()
+  const range = periodRange(period)
+  const periodText = describePeriod(period)
 
   useEffect(() => {
+    let active = true
     systemService
-      .dashboardStats()
-      .then(setStats)
-      .catch((e) => setError(errorMessage(e, t.dashboard.loadFailed)))
-  }, [])
+      .dashboardStats(range)
+      .then((next) => active && setStats(next))
+      .catch((e) => active && setError(errorMessage(e, t.dashboard.loadFailed)))
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range.date_from, range.date_to])
 
   if (error) return <FormError message={error} />
   if (!stats) return <LoadingState />
 
-  const chartData = stats.monthly.map((m) => ({ ...m, name: monthShortName(m.month) }))
-  const hasOfferings = stats.monthly.some((m) => m.offerings > 0)
+  const chartData = stats.trend.map((point) => ({ ...point, name: trendLabel(point.key, stats.trend_unit) }))
+  const hasOfferings = stats.trend.some((point) => point.offerings > 0)
   const isSuperAdmin = can("super_admin")
   const setupSteps = [
     // Majimbo husajiliwa na Super Admin; Jimbo Admin anaanzia kwenye mitaa ya jimbo lake.
@@ -46,8 +57,10 @@ export default function DashboardPage() {
     <div className="space-y-4">
       <PageHeader
         title={t.dashboard.welcome(user?.full_name || user?.username || "")}
-        subtitle={t.dashboard.overview(periodLabel(stats.current_month, stats.year))}
+        subtitle={t.dashboard.overview(periodText)}
       />
+
+      <PeriodFilter value={period} onChange={setPeriod} className="rounded-lg border bg-white p-2 shadow-sm" />
 
       {showSetup && (
         <Card className="border-gold-300 bg-gold-50">
@@ -85,24 +98,24 @@ export default function DashboardPage() {
           value={formatNumber(stats.total_baptized)}
           icon={Droplets}
           color="bg-cyan-100 text-cyan-600"
-          note={t.dashboard.allRecords}
+          note={periodText}
         />
         <StatCard
           title={t.dashboard.converted}
           value={formatNumber(stats.total_converted)}
           icon={HeartHandshake}
           color="bg-pink-100 text-pink-600"
-          note={t.dashboard.allRecords}
+          note={periodText}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg">{t.dashboard.chartTitle(stats.year)}</CardTitle>
+            <CardTitle className="text-lg">{t.dashboard.periodChart(periodText)}</CardTitle>
             <CardDescription>
               {t.dashboard.chartSummary(
-                formatMoney(stats.year_offerings),
+                formatMoney(stats.total_offerings),
                 formatMoney(stats.church_share),
                 formatMoney(stats.field_share),
               )}
@@ -123,7 +136,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <p className="py-12 text-center text-sm text-muted-foreground">
-                {t.dashboard.noOfferings(stats.year)}
+                {t.dashboard.noOfferingsPeriod(periodText)}
               </p>
             )}
             {stats.offerings_by_type.length > 0 && (
@@ -182,6 +195,12 @@ function QuickLink({ href, className, children }: { href: string; className: str
       {children}
     </Link>
   )
+}
+
+/** Lebo ya mhimili wa grafu: "11 Des" (siku) au "Des 26" (mwezi). */
+function trendLabel(key: string, unit: "day" | "month"): string {
+  const [year, month, day] = key.split("-").map(Number)
+  return unit === "day" ? `${day} ${monthShortName(month)}` : `${monthShortName(month)} ${String(year).slice(2)}`
 }
 
 function compactNumber(value: number): string {

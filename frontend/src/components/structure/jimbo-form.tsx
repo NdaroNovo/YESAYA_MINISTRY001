@@ -43,6 +43,7 @@ export function useJimboForm(onSaved: () => void) {
       title={crud.editingId ? t.jimbo.edit : t.jimbo.add}
       description={t.forms.orderHint}
       onClose={crud.close}
+        draft={crud.draft}
       formId="jimbo-form"
       saving={crud.saving}
       size="lg"

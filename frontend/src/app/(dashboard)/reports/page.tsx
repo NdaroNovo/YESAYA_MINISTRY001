@@ -5,15 +5,16 @@ import { FileText } from "lucide-react"
 import { ReportView } from "@/components/reports/report-view"
 import { EMPTY_LOCATION, LocationCascade, type LocationLevel, type LocationValue } from "@/components/shared/location-cascade"
 import { LoadingState, PageHeader } from "@/components/shared/page-parts"
-import { MonthSelect, YearSelect } from "@/components/shared/record-filters"
+import { PeriodFilter } from "@/components/shared/period-filter"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Field, FormError, Select } from "@/components/ui/form-controls"
+import { usePeriod } from "@/hooks/use-period"
 import { useResourceList } from "@/hooks/use-resource-list"
+import { describePeriod, periodRange } from "@/lib/period"
 import { churchService, evangelismService, jimboService, mtaaService, offeringService, offeringTypeService } from "@/lib/api/services"
 import type { ResourceService } from "@/lib/api/resource-service"
 import { errorMessage } from "@/lib/error-message"
-import { CURRENT_YEAR, periodLabel } from "@/lib/format"
 import { ChurchReport } from "@/lib/reports/church-report"
 import { useAuth } from "@/providers/auth-provider"
 import { useI18n } from "@/providers/language-provider"
@@ -46,8 +47,7 @@ export default function ReportsPage() {
   const [location, setLocation] = useState<LocationValue>(EMPTY_LOCATION)
   const onLocationChange = useCallback((next: LocationValue) => setLocation(next), [])
   const entityId = location[level]
-  const [year, setYear] = useState(String(CURRENT_YEAR))
-  const [month, setMonth] = useState("")
+  const [period, setPeriod] = usePeriod()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<ChurchReport | null>(null)
@@ -58,11 +58,10 @@ export default function ReportsPage() {
     setLoading(true)
     setError(null)
     try {
-      const filters = { [level]: entityId, year, month: month || undefined }
+      const filters = { [level]: entityId, ...periodRange(period) }
       const [evangelism, offerings] = await Promise.all([evangelismService.list(filters), offeringService.list(filters)])
       const { name } = await SERVICES[level].get(Number(entityId))
-      const period = month ? periodLabel(Number(month), Number(year)) : t.reports.yearPeriod(year)
-      setReport(new ChurchReport(`${t.reports.levels[level]}: ${name}`, period, evangelism, offerings, offeringTypes))
+      setReport(new ChurchReport(`${t.reports.levels[level]}: ${name}`, describePeriod(period), evangelism, offerings, offeringTypes))
     } catch (e) {
       setError(errorMessage(e, t.reports.failed))
     } finally {
@@ -72,10 +71,16 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t.reports.title} subtitle={t.reports.subtitle} />
+      <div className="print:hidden">
+        <PageHeader title={t.reports.title} subtitle={t.reports.subtitle} />
+      </div>
 
       <Card className="print:hidden">
         <CardContent className="grid grid-cols-2 gap-3 lg:grid-cols-6 lg:items-end">
+          <div className="col-span-2 space-y-1 lg:col-span-6">
+            <span className="block text-[0.8125rem] font-medium text-navy-600">{t.period.label}</span>
+            <PeriodFilter value={period} onChange={setPeriod} />
+          </div>
           <Field label={t.reports.level}>
             <Select value={level} onChange={(e) => setLevel(e.target.value as ReportLevel)}>
               {LEVELS.map((value) => (
@@ -86,12 +91,6 @@ export default function ReportsPage() {
             </Select>
           </Field>
           <LocationCascade levels={CASCADE[level]} value={location} onChange={onLocationChange} required={CASCADE[level]} />
-          <Field label={t.fields.year}>
-            <YearSelect value={year} onChange={setYear} />
-          </Field>
-          <Field label={t.fields.month}>
-            <MonthSelect value={month} onChange={setMonth} emptyLabel={t.reports.wholeYear} />
-          </Field>
           <Button variant="gold" className="col-span-2 lg:col-span-1" onClick={generate} disabled={!entityId || loading}>
             <FileText /> {loading ? t.reports.generating : t.reports.generate}
           </Button>
@@ -100,7 +99,7 @@ export default function ReportsPage() {
 
       <FormError message={error} />
       {loading && <LoadingState />}
-      {!loading && report && <ReportView report={report} preparedBy={user?.full_name || user?.username || ""} />}
+      {!loading && report && user && <ReportView report={report} user={user} />}
     </div>
   )
 }

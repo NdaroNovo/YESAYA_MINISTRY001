@@ -53,5 +53,5 @@ export const profileService = {
 export const systemService = {
   health: () => api.get<HealthStatus>("/health/"),
   config: () => api.get<PublicConfig>("/config/"),
-  dashboardStats: (year?: number) => api.get<DashboardStats>("/dashboard-stats/", { year }),
+  dashboardStats: (range?: { date_from?: string; date_to?: string }) => api.get<DashboardStats>("/dashboard-stats/", { ...range }),
 }

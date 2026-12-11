@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -12,6 +13,15 @@ class MonthlyTotals(BaseModel):
     converted: int
 
 
+class TrendPoint(BaseModel):
+    """Jumla za kipindi kimoja kwenye grafu: siku ("2026-12-11") au mwezi ("2026-12")."""
+
+    key: str
+    offerings: float
+    baptized: int
+    converted: int
+
+
 class OfferingTypeTotal(BaseModel):
     name: str
     total: float
@@ -20,6 +30,12 @@ class OfferingTypeTotal(BaseModel):
 class DashboardStats(BaseModel):
     year: int
     current_month: int
+    #: Kipindi kilichochaguliwa (hakuna = muda wote)
+    date_from: date | None = None
+    date_to: date | None = None
+    #: Grafu ya kipindi: "day" (kipindi kifupi) au "month"
+    trend_unit: str = "month"
+    trend: list[TrendPoint] = []
     total_jimbo: int
     total_mitaa: int
     total_churches: int

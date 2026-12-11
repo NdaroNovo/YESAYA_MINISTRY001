@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Request
 
 from app.api.dependencies import get_page_request, provide
@@ -16,10 +18,12 @@ def list_audit_logs(
     request: Request,
     action: str | None = None,
     user: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     page: PageRequest = Depends(get_page_request),
     service: AuditLogService = Service,
 ):
-    logs, total = service.list(page, action=action, user_id=user)
+    logs, total = service.list(page, action=action, user_id=user, date_from=date_from, date_to=date_to)
     return build_page(request, logs, total, page, AuditLogOut.from_model)
 
 

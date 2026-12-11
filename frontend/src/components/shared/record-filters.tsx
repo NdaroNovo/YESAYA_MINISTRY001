@@ -10,12 +10,10 @@ export interface RecordFilterValues {
   jimbo: string
   mtaa: string
   church: string
-  year: string
-  month: string
 }
 
 /**
- * Vichujio vya taarifa (Uinjilisti/Matoleo): Jimbo → Mtaa → Kanisa → Mwaka → Mwezi.
+ * Vichujio vya mahali vya taarifa (Uinjilisti/Matoleo): Jimbo → Mtaa → Kanisa. Kipindi kinachaguliwa kwa `PeriodFilter`.
  * Kila ngazi inaonyesha tu vilivyo ndani ya ngazi iliyo juu yake; ngazi yenye chaguo moja tu inafichwa.
  */
 export function RecordFilters({ value, onChange }: { value: RecordFilterValues; onChange: (next: RecordFilterValues) => void }) {
@@ -61,15 +59,6 @@ export function RecordFilters({ value, onChange }: { value: RecordFilterValues; 
           ))}
         </Select>
       )}
-      <Select value={value.year} onChange={(e) => onChange({ ...value, year: e.target.value })} className="sm:w-32" aria-label={t.fields.year}>
-        <option value="">{t.common.allYears}</option>
-        {YEARS.map((y) => (
-          <option key={y} value={y}>
-            {y}
-          </option>
-        ))}
-      </Select>
-      <MonthSelect value={value.month} onChange={(month) => onChange({ ...value, month })} emptyLabel={t.common.allMonths} className="sm:w-36" />
     </>
   )
 }

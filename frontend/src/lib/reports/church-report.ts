@@ -20,6 +20,17 @@ export interface ChurchRow extends MoneyTotals, EvangelismTotals {
   mtaa: string
 }
 
+export interface MtaaRow extends MoneyTotals, EvangelismTotals {
+  name: string
+  churches: number
+}
+
+export interface MonthRow extends MoneyTotals, EvangelismTotals {
+  month: number
+  year: number
+  churches: number
+}
+
 const emptyMoney = (): MoneyTotals => ({ amount: 0, church: 0, field: 0 })
 const emptyEvangelism = (): EvangelismTotals => ({ baptized: 0, converted: 0, visited: 0, supported: 0 })
 
@@ -70,6 +81,53 @@ export class ChurchReport {
     return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name))
   }
 
+  /** Jumla kwa kila mwezi wa kipindi (kwa mpangilio wa muda). */
+  get byMonth(): MonthRow[] {
+    const rows = new Map<string, MonthRow & { churchNames: Set<string> }>()
+    const row = (month: number, year: number) => {
+      const key = `${year}-${String(month).padStart(2, "0")}`
+      if (!rows.has(key)) rows.set(key, { month, year, churches: 0, churchNames: new Set(), ...emptyMoney(), ...emptyEvangelism() })
+      return rows.get(key)!
+    }
+    this.offerings.forEach((offering) => {
+      const current = row(offering.month, offering.year)
+      Object.assign(current, addOffering(current, offering))
+      current.churchNames.add(offering.church_name)
+    })
+    this.evangelism.forEach((record) => {
+      const current = row(record.month, record.year)
+      Object.assign(current, addEvangelism(current, record))
+      current.churchNames.add(record.church_name)
+    })
+    return [...rows.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, { churchNames, ...rest }]) => ({ ...rest, churches: churchNames.size }))
+  }
+
+  get byMtaa(): MtaaRow[] {
+    const rows = new Map<string, MtaaRow>()
+    this.byChurch.forEach((church) => {
+      const current = rows.get(church.mtaa) ?? { name: church.mtaa, churches: 0, ...emptyMoney(), ...emptyEvangelism() }
+      rows.set(church.mtaa, {
+        ...addOffering(current, { amount: church.amount, church_share: church.church, field_share: church.field }),
+        ...addEvangelism(current, church),
+        name: church.mtaa,
+        churches: current.churches + 1,
+      })
+    })
+    return [...rows.values()].sort((a, b) => b.amount - a.amount)
+  }
+
+  /** Makanisa kwa ukubwa wa matoleo (makubwa kwanza). */
+  get churchRanking(): ChurchRow[] {
+    return [...this.byChurch].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name))
+  }
+
+  /** Asilimia ya `part` kwenye `whole` (namba nzima). */
+  static percent(part: number, whole: number): number {
+    return whole > 0 ? Math.round((part / whole) * 100) : 0
+  }
+
   /** CSV inayofunguka kwenye Excel (UTF-8 BOM), kwa lugha ya `t`. */
   toCsv(t: Messages): string {
     const money = this.moneyTotals
@@ -85,6 +143,9 @@ export class ChurchReport {
       [],
       [o.typeInput, t.fields.amount, o.churchShare, o.fieldShare],
       ...this.byType.map(([name, v]) => [name, v.amount, v.church, v.field]),
+      [],
+      [t.reports.month, o.title, o.churchShare, o.fieldShare, e.baptized, e.converted, e.visited, e.supported],
+      ...this.byMonth.map((m) => [`${t.months[m.month]} ${m.year}`, m.amount, m.church, m.field, m.baptized, m.converted, m.visited, m.supported]),
     ]
     const csv = lines.map((line) => line.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\n")
     return `﻿${csv}`
@@ -95,7 +156,9 @@ export class ChurchReport {
   }
 }
 
-function addOffering(totals: MoneyTotals, offering: Offering): MoneyTotals {
+type OfferingAmounts = Pick<Offering, "amount" | "church_share" | "field_share"> | { amount: number; church_share: number; field_share: number }
+
+function addOffering(totals: MoneyTotals, offering: OfferingAmounts): MoneyTotals {
   return {
     amount: totals.amount + Number(offering.amount),
     church: totals.church + Number(offering.church_share),
@@ -103,7 +166,7 @@ function addOffering(totals: MoneyTotals, offering: Offering): MoneyTotals {
   }
 }
 
-function addEvangelism(totals: EvangelismTotals, record: EvangelismRecord): EvangelismTotals {
+function addEvangelism(totals: EvangelismTotals, record: EvangelismTotals): EvangelismTotals {
   return {
     baptized: totals.baptized + record.baptized,
     converted: totals.converted + record.converted,

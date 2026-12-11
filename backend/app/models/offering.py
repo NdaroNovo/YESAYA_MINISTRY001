@@ -24,7 +24,7 @@ class Offering(TimestampMixin, LocationMixin, Base):
     church_share: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=Decimal(0))
     field_share: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=Decimal(0))
     # Tarehe kamili aliyochagua mtumiaji (mwezi na mwaka vinatokana nayo); tupu kwa taarifa za zamani.
-    record_date: Mapped[date | None] = mapped_column(Date)
+    record_date: Mapped[date | None] = mapped_column(Date, index=True)
     month: Mapped[int] = mapped_column(SmallInteger)
     year: Mapped[int] = mapped_column(Integer, index=True)
     notes: Mapped[str] = mapped_column(Text, default="")

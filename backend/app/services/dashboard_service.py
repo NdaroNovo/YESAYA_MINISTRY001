@@ -1,6 +1,6 @@
 """Takwimu za dashboard, zikihesabiwa ndani ya database (SQL aggregation)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import Select, func, select
@@ -16,17 +16,21 @@ from app.models.offering import Offering
 from app.models.offering_type import OfferingType
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.schemas.audit_log import AuditLogOut
-from app.schemas.dashboard import DashboardStats, MonthlyTotals, OfferingTypeTotal
+from app.schemas.dashboard import DashboardStats, MonthlyTotals, OfferingTypeTotal, TrendPoint
 from app.services.audit_logger import AuditAction
 from app.services.base_service import BaseService
 
 RECENT_ACTIVITY_LIMIT = 8
+#: Kipindi cha siku hizi au chache kinaonyeshwa siku kwa siku kwenye grafu; kirefu zaidi, mwezi kwa mwezi
+DAILY_TREND_MAX_DAYS = 62
 
 
 class DashboardService(BaseService):
-    def stats(self, year: int | None = None) -> DashboardStats:
+    def stats(self, year: int | None = None, date_from: date | None = None, date_to: date | None = None) -> DashboardStats:
+        """Takwimu za muda wote, au za kipindi `date_from`..`date_to` (siku, wiki, mwezi, mwaka au maalum)."""
         now = datetime.now()
-        year = year or now.year
+        year = year or (date_to or date_from or now).year
+        self.date_from, self.date_to = date_from, date_to
 
         church_totals = self._one(
             self._churches(func.count(Church.id), func.coalesce(func.sum(Church.member_count), 0))
@@ -51,9 +55,9 @@ class DashboardService(BaseService):
             )
         )
         amount_sum = func.coalesce(func.sum(Offering.amount), 0)
-        year_total = self.db.scalar(self._records(Offering, amount_sum).where(Offering.year == year))
+        year_total = self.db.scalar(self._records(Offering, amount_sum, in_period=False).where(Offering.year == year))
         month_total = self.db.scalar(
-            self._records(Offering, amount_sum).where(Offering.year == now.year, Offering.month == now.month)
+            self._records(Offering, amount_sum, in_period=False).where(Offering.year == now.year, Offering.month == now.month)
         )
 
         return DashboardStats(
@@ -75,6 +79,9 @@ class DashboardService(BaseService):
             monthly=self._monthly_totals(year),
             offerings_by_type=self._offerings_by_type(year),
             recent_activity=self._recent_activity(),
+            date_from=date_from,
+            date_to=date_to,
+            **self._trend(year),
         )
 
     # ---------- Queries zilizopunguzwa kwa eneo la mtumiaji ----------
@@ -84,9 +91,17 @@ class DashboardService(BaseService):
         query = query.where(Church.is_active.is_(True), Mtaa.is_active.is_(True))
         return self.scope.restrict_churches(query)
 
-    def _records(self, model, *columns) -> Select:
+    def _records(self, model, *columns, in_period: bool = True) -> Select:
         query = select(*columns).select_from(model).join(Church, Church.id == model.church_id)
-        return self.scope.restrict_churches(query.where(Church.is_active.is_(True)))
+        query = self.scope.restrict_churches(query.where(Church.is_active.is_(True)))
+        return self._in_period(query, model) if in_period else query
+
+    def _in_period(self, query: Select, model) -> Select:
+        if self.date_from:
+            query = query.where(model.record_date >= self.date_from)
+        if self.date_to:
+            query = query.where(model.record_date <= self.date_to)
+        return query
 
     def _one(self, query: Select) -> tuple:
         return tuple(self.db.execute(query).one())
@@ -103,7 +118,7 @@ class DashboardService(BaseService):
     def _monthly_totals(self, year: int) -> list[MonthlyTotals]:
         months = {m: MonthlyTotals(month=m, offerings=0, baptized=0, converted=0) for m in range(1, 13)}
         offerings_query = (
-            self._records(Offering, Offering.month, func.sum(Offering.amount))
+            self._records(Offering, Offering.month, func.sum(Offering.amount), in_period=False)
             .where(Offering.year == year)
             .group_by(Offering.month)
         )
@@ -116,6 +131,7 @@ class DashboardService(BaseService):
                 EvangelismRecord.month,
                 func.sum(EvangelismRecord.baptized),
                 func.sum(EvangelismRecord.converted),
+                in_period=False,
             )
             .where(EvangelismRecord.year == year)
             .group_by(EvangelismRecord.month)
@@ -130,11 +146,43 @@ class DashboardService(BaseService):
         query = (
             self._records(Offering, OfferingType.name, total)
             .join(OfferingType, OfferingType.id == Offering.offering_type_id)
-            .where(Offering.year == year)
             .group_by(OfferingType.name)
             .order_by(total.desc())
         )
+        if not (self.date_from or self.date_to):
+            query = query.where(Offering.year == year)  # bila kipindi: aina za matoleo za mwaka husika
         return [OfferingTypeTotal(name=name, total=float(amount or 0)) for name, amount in self.db.execute(query)]
+
+    def _trend(self, year: int) -> dict:
+        """Grafu ya kipindi: siku kwa siku kwa kipindi kifupi, vinginevyo mwezi kwa mwezi (mwaka uliochaguliwa kama hakuna kipindi)."""
+        start = self.date_from or date(year, 1, 1)
+        end = self.date_to or (date(year, 12, 31) if not self.date_from else date.today())
+        daily = (end - start).days <= DAILY_TREND_MAX_DAYS
+        points: dict[str, TrendPoint] = {}
+
+        def point(key: str) -> TrendPoint:
+            return points.setdefault(key, TrendPoint(key=key, offerings=0, baptized=0, converted=0))
+
+        def key_of(row) -> str:
+            return row[0].isoformat() if daily else f"{row[0]}-{row[1]:02d}"
+
+        def period_query(model, *columns):
+            query = select(*columns).select_from(model).join(Church, Church.id == model.church_id)
+            query = self.scope.restrict_churches(query.where(Church.is_active.is_(True)))
+            return query.where(model.record_date >= start, model.record_date <= end)
+
+        offering_keys = (Offering.record_date,) if daily else (Offering.year, Offering.month)
+        for row in self.db.execute(period_query(Offering, *offering_keys, func.sum(Offering.amount)).group_by(*offering_keys)):
+            point(key_of(row)).offerings += float(row[-1] or 0)
+
+        evangelism_keys = (EvangelismRecord.record_date,) if daily else (EvangelismRecord.year, EvangelismRecord.month)
+        sums = (func.sum(EvangelismRecord.baptized), func.sum(EvangelismRecord.converted))
+        for row in self.db.execute(period_query(EvangelismRecord, *evangelism_keys, *sums).group_by(*evangelism_keys)):
+            target = point(key_of(row[: len(evangelism_keys)]))
+            target.baptized += int(row[-2] or 0)
+            target.converted += int(row[-1] or 0)
+
+        return {"trend_unit": "day" if daily else "month", "trend": [points[key] for key in sorted(points)]}
 
     def _recent_activity(self) -> list[AuditLogOut]:
         repository = AuditLogRepository(self.db)

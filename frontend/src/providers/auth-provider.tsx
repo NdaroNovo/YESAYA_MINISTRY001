@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { api } from "@/lib/api/api-client"
 import { authService } from "@/lib/api/services"
 import { roleAtLeast } from "@/lib/roles"
+import { formDrafts } from "@/lib/storage/form-draft-storage"
 import { tokenStorage } from "@/lib/storage/token-storage"
 import type { Role, SessionUser } from "@/types/api"
 
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     tokenStorage.clear()
+    formDrafts.clearAll() // rasimu zisionekane kwa mtumiaji mwingine wa kifaa hiki
     setUser(null)
     router.replace("/login")
   }, [router])

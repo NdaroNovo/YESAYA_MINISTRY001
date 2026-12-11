@@ -6,7 +6,10 @@ import { LocationDisplay } from "@/components/shared/location-display"
 import { PageHeader } from "@/components/shared/page-parts"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { FormError, Select } from "@/components/ui/form-controls"
+import { PeriodFilter } from "@/components/shared/period-filter"
 import { usePagedList } from "@/hooks/use-paged-list"
+import { usePeriod } from "@/hooks/use-period"
+import { periodRange } from "@/lib/period"
 import { auditLogService } from "@/lib/api/services"
 import { formatDateTime } from "@/lib/format"
 import { useI18n } from "@/providers/language-provider"
@@ -19,11 +22,13 @@ export default function AuditLogsPage() {
   const actionLabels = t.auditLogs.actions
   const [action, setAction] = useState("")
   // `language`: maelezo ya kumbukumbu yanatoka server kwa lugha iliyochaguliwa, hivyo yapakiwe upya.
-  const list = usePagedList(auditLogService, { action, lang: language }, 50)
+  const [period, setPeriod] = usePeriod()
+  const list = usePagedList(auditLogService, { action, lang: language, ...periodRange(period) }, 50)
 
   return (
     <>
       <PageHeader title={t.auditLogs.title} subtitle={t.auditLogs.subtitle(list.count)} />
+      <PeriodFilter value={period} onChange={setPeriod} className="rounded-lg border bg-white p-2 shadow-sm" />
       <FormError message={list.error} />
       <DataTable
         rows={list.rows}

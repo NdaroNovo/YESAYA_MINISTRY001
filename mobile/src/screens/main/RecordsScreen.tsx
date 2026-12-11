@@ -17,7 +17,7 @@ import { useAuthStore } from "../../store/authStore";
 import { useLocation } from "../../hooks/useLocation";
 import { colors } from "../../theme/colors";
 import { typography } from "../../theme/typography";
-import { monthName, formatMoney, roleAtLeast, apiErrorMessage, defaultChurchId } from "../../utils/helpers";
+import { monthName, formatMoney, roleAtLeast, apiErrorMessage, defaultChurchId, groupThousands, cleanAmount } from "../../utils/helpers";
 import { useI18n } from "../../i18n";
 import type { EvangelismRecord, Offering, Church, OfferingType } from "../../types";
 
@@ -235,7 +235,7 @@ export default function RecordsScreen() {
                     onChange={(v) => setOffForm({ ...offForm, offering_type: v })}
                     emptyText={t.records.offTypesEmpty}
                   />
-                  <Input label={t.fields.amountTsh} value={offForm.amount} onChangeText={(text) => setOffForm({ ...offForm, amount: text })} keyboardType="numeric" placeholder="0" />
+                  <Input label={t.fields.amountTsh} value={groupThousands(offForm.amount)} onChangeText={(text) => setOffForm({ ...offForm, amount: cleanAmount(text) })} keyboardType="decimal-pad" placeholder="0" />
                   <Input label={t.records.monthNumberLabel} value={offForm.month} onChangeText={(text) => setOffForm({ ...offForm, month: text })} keyboardType="numeric" />
                   <Input label={t.fields.year} value={offForm.year} onChangeText={(text) => setOffForm({ ...offForm, year: text })} keyboardType="numeric" />
                   <Input label={t.fields.comments} value={offForm.notes} onChangeText={(text) => setOffForm({ ...offForm, notes: text })} />

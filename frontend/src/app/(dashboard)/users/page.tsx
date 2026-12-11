@@ -195,6 +195,7 @@ export default function UsersPage() {
         open={crud.open}
         title={crud.editingId ? t.users.edit : t.users.add}
         onClose={crud.close}
+        draft={crud.draft}
         formId="user-form"
         saving={crud.saving}
         size="lg"

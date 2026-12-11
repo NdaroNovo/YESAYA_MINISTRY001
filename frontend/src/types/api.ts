@@ -175,6 +175,11 @@ export interface DashboardStats {
   monthly: { month: number; offerings: number; baptized: number; converted: number }[]
   offerings_by_type: { name: string; total: number }[]
   recent_activity: AuditLogEntry[]
+  date_from: string | null
+  date_to: string | null
+  /** Grafu ya kipindi: siku kwa siku ("2026-12-11") au mwezi kwa mwezi ("2026-12") */
+  trend_unit: "day" | "month"
+  trend: { key: string; offerings: number; baptized: number; converted: number }[]
 }
 
 /** Sera ya nenosiri kutoka server (GET /api/config/). */

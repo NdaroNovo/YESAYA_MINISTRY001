@@ -41,6 +41,7 @@ export function useMtaaForm(onSaved: () => void) {
       title={crud.editingId ? t.mitaa.edit : t.mitaa.add}
       description={t.forms.orderHint}
       onClose={crud.close}
+        draft={crud.draft}
       formId="mtaa-form"
       saving={crud.saving}
       size="lg"

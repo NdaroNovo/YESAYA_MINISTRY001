@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends
 
 from app.api.dependencies import provide
@@ -34,5 +36,10 @@ def public_config(settings: Settings = Depends(get_settings)):
 
 
 @router.get("/dashboard-stats/", response_model=DashboardStats)
-def dashboard_stats(year: int | None = None, service: DashboardService = Depends(provide(DashboardService))):
-    return service.stats(year)
+def dashboard_stats(
+    year: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    service: DashboardService = Depends(provide(DashboardService)),
+):
+    return service.stats(year, date_from, date_to)
