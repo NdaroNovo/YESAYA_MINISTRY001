@@ -1,0 +1,10 @@
+{
+  "_maelezo": "Aina za matoleo zinazowekwa kwenye database mpya (seed-defaults). Baadaye zinabadilishwa kwenye Mipangilio ya mfumo.",
+  "offering_types": [
+    { "name": "Zaka", "slug": "zaka", "kind": "zaka", "church_percentage": 42, "field_percentage": 58 },
+    { "name": "Sadaka ya Shukrani", "slug": "shukrani", "kind": "shukrani", "church_percentage": 42, "field_percentage": 58 },
+    { "name": "Sadaka ya Kambi", "slug": "kambi", "kind": "kambi", "church_percentage": 0, "field_percentage": 100 },
+    { "name": "Sadaka ya Ujenzi wa Jimbo", "slug": "ujenzi-jimbo", "kind": "ujenzi_jimbo", "church_percentage": 0, "field_percentage": 100 },
+    { "name": "Sadaka ya Majengo ya Kanisa", "slug": "majengo-kanisa", "kind": "majengo_kanisa", "church_percentage": 100, "field_percentage": 0 }
+  ]
+}

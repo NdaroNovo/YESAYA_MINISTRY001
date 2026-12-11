@@ -12,19 +12,11 @@ import { useLocation } from "../../hooks/useLocation";
 import { colors } from "../../theme/colors";
 import { typography } from "../../theme/typography";
 import { ENV } from "../../utils/env";
-import { getRoleLabel } from "../../utils/helpers";
-
-// Akaunti zinazotengenezwa na `python manage.py seed_demo` (backend/demo.sqlite3)
-const DEMO_PASSWORD = "Demo@2026";
-const DEMO_ACCOUNTS = [
-  { username: "demo_admin", role: "super_admin" },
-  { username: "demo_jimbo", role: "jimbo_admin" },
-  { username: "demo_mtaa", role: "mtaa_leader" },
-  { username: "demo_kanisa", role: "church_leader" },
-  { username: "demo_viewer", role: "viewer" },
-];
+import { useI18n } from "../../i18n";
+import LanguageSwitcher from "../../components/LanguageSwitcher";
 
 export default function LoginScreen() {
+  const { t } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -44,14 +36,14 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!username || !password) {
-      setError("Tafadhali jaza jina la mtumiaji na nenosiri.");
+      setError(t.login.missingCredentials);
       return;
     }
     setLoading(true);
     setError(null);
     setSlowMsg(null);
     const slowTimer = setTimeout(() => {
-      setSlowMsg("Server inaamka, tafadhali subiri kidogo...");
+      setSlowMsg(t.login.serverWaking);
     }, 5000);
     try {
       await capture(); // location inatumwa kwenye headers za login (hiari)
@@ -59,11 +51,11 @@ export default function LoginScreen() {
       await setAuth(data.user, data.access, data.refresh);
     } catch (err: any) {
       if (err?.response?.status === 401) {
-        setError("Jina la mtumiaji au nenosiri si sahihi.");
+        setError(t.login.invalidCredentials);
       } else if (!err?.response) {
-        setError(`Imeshindwa kufikia server:\n${currentServerUrl()}\nHakikisha una intaneti au badilisha server hapa chini.`);
+        setError(t.login.serverUnreachable(currentServerUrl()));
       } else {
-        setError(err.response?.data?.detail || "Imeshindwa kuingia. Jaribu tena.");
+        setError(err.response?.data?.detail || t.login.loginFailed);
       }
     } finally {
       clearTimeout(slowTimer);
@@ -84,9 +76,9 @@ export default function LoginScreen() {
     setServerStatus(null);
     try {
       const { data } = await api.get("/health/", { baseURL: url, timeout: 15000 });
-      setServerStatus(`✅ Server inafanya kazi (${data?.service || "OK"})`);
+      setServerStatus(t.login.serverOk(data?.service || "OK"));
     } catch {
-      setServerStatus("❌ Haipatikani. Hakikisha simu na kompyuta ziko kwenye WiFi moja na server imewashwa.");
+      setServerStatus(t.login.serverDown);
     } finally {
       setTesting(false);
     }
@@ -99,12 +91,6 @@ export default function LoginScreen() {
     setError(null);
   };
 
-  const fillDemo = (demoUser: string) => {
-    setUsername(demoUser);
-    setPassword(DEMO_PASSWORD);
-    setError(null);
-  };
-
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.flex}>
@@ -114,16 +100,17 @@ export default function LoginScreen() {
               <Text style={styles.logoText}>YM</Text>
             </View>
             <Text style={styles.title}>YESAYA_MINISTRY</Text>
-            <Text style={styles.subtitle}>Mfumo wa usimamizi wa Jimbo, Mitaa na Makanisa</Text>
+            <Text style={styles.subtitle}>{t.login.subtitle}</Text>
+            <LanguageSwitcher style={styles.languageSwitcher} />
           </View>
 
           <Card style={styles.formCard}>
-            <Text style={styles.formTitle}>Ingia katika mfumo</Text>
-            <Text style={styles.formSubtitle}>Weka taarifa zako za kuingia</Text>
+            <Text style={styles.formTitle}>{t.login.formTitle}</Text>
+            <Text style={styles.formSubtitle}>{t.login.formSubtitle}</Text>
 
             <Input
-              label="Jina la mtumiaji"
-              placeholder="Weka jina la mtumiaji"
+              label={t.login.usernameLabel}
+              placeholder={t.login.usernamePlaceholder}
               value={username}
               onChangeText={setUsername}
               autoCapitalize="none"
@@ -131,8 +118,8 @@ export default function LoginScreen() {
             />
 
             <Input
-              label="Nenosiri"
-              placeholder="Weka nenosiri"
+              label={t.login.passwordLabel}
+              placeholder={t.login.passwordPlaceholder}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -141,44 +128,31 @@ export default function LoginScreen() {
             {error && <Text style={styles.error}>{error}</Text>}
             {slowMsg && !error && <Text style={styles.slowMsg}>{slowMsg}</Text>}
 
-            <Button title="Ingia" onPress={handleLogin} loading={loading} variant="primary" />
+            <Button title={t.login.submit} onPress={handleLogin} loading={loading} variant="primary" />
 
             <TouchableOpacity style={styles.serverRow} onPress={openServerModal}>
               <Icon name="server-network" size={16} color={colors.textMuted} />
               <Text style={styles.serverText} numberOfLines={1}>
-                {isDefaultServer() && server === ENV.API_URL ? "Server: Rasmi (Render)" : `Server: ${server}`}
+                {isDefaultServer() && server === ENV.API_URL ? t.login.serverOfficial : t.login.serverCustom(server)}
               </Text>
               <Icon name="pencil" size={14} color={colors.textMuted} />
             </TouchableOpacity>
           </Card>
 
-          {!isDefaultServer() && (
-            <Card style={styles.demoCard}>
-              <Text style={styles.demoTitle}>Akaunti za Demo</Text>
-              <Text style={styles.demoHint}>Gusa akaunti ili kujaza (nenosiri: {DEMO_PASSWORD})</Text>
-              {DEMO_ACCOUNTS.map((a) => (
-                <TouchableOpacity key={a.username} style={styles.demoRow} onPress={() => fillDemo(a.username)}>
-                  <Text style={styles.demoUser}>{a.username}</Text>
-                  <Text style={styles.demoRole}>{getRoleLabel(a.role)}</Text>
-                </TouchableOpacity>
-              ))}
-            </Card>
-          )}
-
-          <Text style={styles.footer}>© {new Date().getFullYear()} YESAYA MINISTRY</Text>
+          <Text style={styles.footer}>© {new Date().getFullYear()} {ENV.APP_NAME}</Text>
         </ScrollView>
       </KeyboardAvoidingView>
 
       <Modal visible={serverModal} animationType="slide" transparent onRequestClose={() => setServerModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.formTitle}>Anwani ya Server</Text>
+            <Text style={styles.formTitle}>{t.login.serverModalTitle}</Text>
             <Text style={styles.formSubtitle}>
-              Kwa demo, weka IP ya kompyuta inayoendesha server, mf. 192.168.1.10:8010
+              {t.login.serverModalHint}
             </Text>
             <Input
-              label="Server"
-              placeholder="192.168.1.10:8010"
+              label={t.login.serverLabel}
+              placeholder="192.168.1.10:3100"
               value={serverInput}
               onChangeText={setServerInput}
               autoCapitalize="none"
@@ -187,10 +161,10 @@ export default function LoginScreen() {
             />
             {serverInput ? <Text style={styles.serverPreview}>{normalizeServerUrl(serverInput)}</Text> : null}
             {serverStatus && <Text style={styles.serverStatus}>{serverStatus}</Text>}
-            <Button title="Jaribu Muunganiko" onPress={testServer} loading={testing} variant="outline" style={styles.modalBtn} />
-            <Button title="Hifadhi" onPress={() => applyServer(serverInput)} variant="primary" style={styles.modalBtn} />
-            <Button title="Rudi Server Rasmi" onPress={() => applyServer("")} variant="outline" style={styles.modalBtn} />
-            <Button title="Funga" onPress={() => setServerModal(false)} variant="danger" style={styles.modalBtn} />
+            <Button title={t.login.testConnection} onPress={testServer} loading={testing} variant="outline" style={styles.modalBtn} />
+            <Button title={t.common.save} onPress={() => applyServer(serverInput)} variant="primary" style={styles.modalBtn} />
+            <Button title={t.login.resetServer} onPress={() => applyServer("")} variant="outline" style={styles.modalBtn} />
+            <Button title={t.common.close} onPress={() => setServerModal(false)} variant="danger" style={styles.modalBtn} />
           </View>
         </View>
       </Modal>
@@ -240,6 +214,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 6,
   },
+  languageSwitcher: {
+    marginTop: 16,
+  },
   formCard: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -285,37 +262,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: typography.sizes.xs,
     flexShrink: 1,
-  },
-  demoCard: {
-    marginTop: 16,
-    borderRadius: 16,
-    padding: 16,
-  },
-  demoTitle: {
-    fontSize: typography.sizes.base,
-    fontWeight: typography.weights.bold,
-    color: colors.primary,
-  },
-  demoHint: {
-    fontSize: typography.sizes.xs,
-    color: colors.textMuted,
-    marginBottom: 8,
-  },
-  demoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  demoUser: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.text,
-  },
-  demoRole: {
-    fontSize: typography.sizes.sm,
-    color: colors.accent,
   },
   modalOverlay: {
     flex: 1,

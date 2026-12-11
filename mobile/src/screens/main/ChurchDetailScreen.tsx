@@ -17,7 +17,8 @@ import { evangelismApi, offeringApi, offeringTypeApi, churchApi } from "../../ap
 import { useAuthStore } from "../../store/authStore";
 import { colors } from "../../theme/colors";
 import { typography } from "../../theme/typography";
-import { formatMoney, MONTHS, roleAtLeast, apiErrorMessage } from "../../utils/helpers";
+import { formatMoney, monthName, monthOptions, roleAtLeast, apiErrorMessage } from "../../utils/helpers";
+import { useI18n, getMessages } from "../../i18n";
 import { useLocation } from "../../hooks/useLocation";
 import type { EvangelismRecord, Offering, OfferingType, Church } from "../../types";
 import type { MitaaStackParamList } from "../../navigation/MitaaStack";
@@ -28,27 +29,14 @@ type TabType = "info" | "evangelism" | "offerings";
 const CURRENT_YEAR = new Date().getFullYear().toString();
 const CURRENT_MONTH = (new Date().getMonth() + 1).toString();
 
-const MONTH_OPTIONS = [
-  { label: "Januari", value: "1" },
-  { label: "Februari", value: "2" },
-  { label: "Machi", value: "3" },
-  { label: "Aprili", value: "4" },
-  { label: "Mei", value: "5" },
-  { label: "Juni", value: "6" },
-  { label: "Julai", value: "7" },
-  { label: "Agosti", value: "8" },
-  { label: "Septemba", value: "9" },
-  { label: "Oktoba", value: "10" },
-  { label: "Novemba", value: "11" },
-  { label: "Desemba", value: "12" },
-];
-
 const YEAR_OPTIONS = Array.from({ length: 10 }, (_, i) => {
   const y = (new Date().getFullYear() - i).toString();
   return { label: y, value: y };
 });
 
 export default function ChurchDetailScreen({ route, navigation }: Props) {
+  const { t } = useI18n();
+  const monthChoices = monthOptions();
   const { church: initialChurch, mtaa } = route.params;
   const [church, setChurch] = useState<Church>(initialChurch);
   const [tab, setTab] = useState<TabType>("info");
@@ -86,7 +74,8 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
       setOfferings(offRes.data);
       setOfferingTypes(otRes.data);
     } catch {
-      Alert.alert("Kosa", "Imeshindwa kupakia taarifa.");
+      const messages = getMessages();
+      Alert.alert(messages.common.error, messages.common.loadDataFailed);
     } finally {
       setLoading(false);
     }
@@ -102,9 +91,9 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
       const res = await churchApi.update(church.id, { member_count: parseInt(memberCount || "0", 10) });
       setChurch(res.data);
       setEditingMember(false);
-      Alert.alert("Imehifadhiwa", "Idadi ya wanachama imesasishwa.");
+      Alert.alert(t.common.saved, t.churchDetail.memberCountSaved);
     } catch (err) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kuhifadhi."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.common.saveFailed));
     }
   };
 
@@ -148,7 +137,7 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
 
   const saveEvangelism = async () => {
     if (!evForm.month || !evForm.year) {
-      Alert.alert("Tafadhali", "Mwezi na mwaka zinahitajika.");
+      Alert.alert(t.common.please, t.churchDetail.monthYearRequired);
       return;
     }
     const payload = {
@@ -170,15 +159,15 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
       }
       setModalVisible(false);
       loadData();
-      Alert.alert("✅ Imefanikiwa", "Taarifa ya uinjilisti imehifadhiwa.");
+      Alert.alert(t.common.successCheck, t.churchDetail.evSaved);
     } catch (err: any) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kuhifadhi taarifa ya uinjilisti."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.churchDetail.evSaveFailed));
     }
   };
 
   const saveOffering = async () => {
     if (!offForm.offering_type || !offForm.amount) {
-      Alert.alert("Tafadhali", "Aina ya toleo na kiasi vinahitajika.");
+      Alert.alert(t.common.please, t.churchDetail.offTypeAndAmountRequired);
       return;
     }
     const payload = {
@@ -198,9 +187,9 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
       }
       setModalVisible(false);
       loadData();
-      Alert.alert("✅ Imefanikiwa", "Toleo limehifadhiwa.");
+      Alert.alert(t.common.successCheck, t.churchDetail.offSaved);
     } catch (err: any) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kuhifadhi toleo."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.churchDetail.offSaveFailed));
     }
   };
 
@@ -209,25 +198,25 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
       await del();
       loadData();
     } catch (err) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kufuta."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.common.deleteFailed));
     }
   };
 
   const deleteEv = (id: number) => {
-    Alert.alert("Futa", "Una uhakika?", [
-      { text: "Ghairi", style: "cancel" },
-      { text: "Futa", style: "destructive", onPress: () => removeRecord(() => evangelismApi.delete(id)) },
+    Alert.alert(t.common.delete, t.common.areYouSure, [
+      { text: t.common.cancel, style: "cancel" },
+      { text: t.common.delete, style: "destructive", onPress: () => removeRecord(() => evangelismApi.delete(id)) },
     ]);
   };
 
   const deleteOff = (id: number) => {
-    Alert.alert("Futa", "Una uhakika?", [
-      { text: "Ghairi", style: "cancel" },
-      { text: "Futa", style: "destructive", onPress: () => removeRecord(() => offeringApi.delete(id)) },
+    Alert.alert(t.common.delete, t.common.areYouSure, [
+      { text: t.common.cancel, style: "cancel" },
+      { text: t.common.delete, style: "destructive", onPress: () => removeRecord(() => offeringApi.delete(id)) },
     ]);
   };
 
-  const getTypeName = (id: number) => offeringTypes.find((t) => t.id === id)?.name || `#${id}`;
+  const getTypeName = (id: number) => offeringTypes.find((type) => type.id === id)?.name || `#${id}`;
 
   const renderInfo = () => (
     <ScrollView contentContainerStyle={styles.infoScroll}>
@@ -236,30 +225,30 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
           <Icon name="church" size={40} color={colors.accent} />
           <View style={{ marginLeft: 12, flex: 1 }}>
             <Text style={styles.churchName}>{church.name}</Text>
-            <Text style={styles.infoMeta}>Mtaa: {mtaa.name}</Text>
-            <Text style={styles.infoMeta}>Jimbo: {mtaa.jimbo_name || `#${mtaa.jimbo}`}</Text>
+            <Text style={styles.infoMeta}>{t.fields.mtaa}: {mtaa.name}</Text>
+            <Text style={styles.infoMeta}>{t.fields.jimbo}: {mtaa.jimbo_name || `#${mtaa.jimbo}`}</Text>
           </View>
         </View>
       </Card>
 
       <Card style={styles.infoCard}>
         <Text style={styles.sectionTitle}>
-          <Icon name="account-group" size={16} color={colors.primary} /> Taarifa za Kanisa
+          <Icon name="account-group" size={16} color={colors.primary} /> {t.churchDetail.churchInfo}
         </Text>
         {church.pastor_name ? (
-          <Text style={styles.infoRow}><Text style={styles.infoLabel}>Mchungaji: </Text>{church.pastor_name}</Text>
+          <Text style={styles.infoRow}><Text style={styles.infoLabel}>{t.fields.pastor}: </Text>{church.pastor_name}</Text>
         ) : null}
         {church.phone ? (
-          <Text style={styles.infoRow}><Text style={styles.infoLabel}>Simu: </Text>{church.phone}</Text>
+          <Text style={styles.infoRow}><Text style={styles.infoLabel}>{t.fields.phone}: </Text>{church.phone}</Text>
         ) : null}
         {church.address ? (
-          <Text style={styles.infoRow}><Text style={styles.infoLabel}>Anwani: </Text>{church.address}</Text>
+          <Text style={styles.infoRow}><Text style={styles.infoLabel}>{t.fields.address}: </Text>{church.address}</Text>
         ) : null}
 
         <View style={styles.memberRow}>
           <View>
             <Text style={styles.memberCount}>{church.member_count || 0}</Text>
-            <Text style={styles.memberLabel}>Wanachama</Text>
+            <Text style={styles.memberLabel}>{t.fields.members}</Text>
           </View>
           {canEditChurch && !editingMember && (
             <TouchableOpacity
@@ -267,7 +256,7 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
               onPress={() => { setMemberCount(church.member_count?.toString() || "0"); setEditingMember(true); }}
             >
               <Icon name="pencil" size={16} color={colors.surface} />
-              <Text style={styles.editMemberText}>Sasisha</Text>
+              <Text style={styles.editMemberText}>{t.churchDetail.updateButton}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -275,14 +264,14 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
         {editingMember && (
           <View style={styles.memberEdit}>
             <Input
-              label="Idadi mpya ya Wanachama"
+              label={t.churchDetail.newMemberCount}
               value={memberCount}
               onChangeText={setMemberCount}
               keyboardType="numeric"
             />
             <View style={styles.memberEditBtns}>
-              <Button title="Ghairi" onPress={() => setEditingMember(false)} variant="outline" style={styles.halfBtn} />
-              <Button title="Hifadhi" onPress={saveMemberCount} variant="primary" style={styles.halfBtn} />
+              <Button title={t.common.cancel} onPress={() => setEditingMember(false)} variant="outline" style={styles.halfBtn} />
+              <Button title={t.common.save} onPress={saveMemberCount} variant="primary" style={styles.halfBtn} />
             </View>
           </View>
         )}
@@ -295,13 +284,13 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
       <View style={styles.itemRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.itemTitle}>
-            {MONTHS[item.month] || `Mwezi ${item.month}`} {item.year}
+            {monthName(item.month) || t.common.monthFallback(item.month)} {item.year}
           </Text>
-          <Text style={styles.itemMeta}>Waliobatizwa: <Text style={styles.highlight}>{item.baptized}</Text></Text>
-          <Text style={styles.itemMeta}>Waliokombolewa: <Text style={styles.highlight}>{item.converted}</Text></Text>
-          <Text style={styles.itemMeta}>Waliotembelewa: {item.visited}</Text>
-          <Text style={styles.itemMeta}>Waliosaidika: {item.supported}</Text>
-          {item.comments ? <Text style={styles.itemMeta}>Maoni: {item.comments}</Text> : null}
+          <Text style={styles.itemMeta}>{t.fields.baptized}: <Text style={styles.highlight}>{item.baptized}</Text></Text>
+          <Text style={styles.itemMeta}>{t.fields.converted}: <Text style={styles.highlight}>{item.converted}</Text></Text>
+          <Text style={styles.itemMeta}>{t.fields.visited}: {item.visited}</Text>
+          <Text style={styles.itemMeta}>{t.fields.supported}: {item.supported}</Text>
+          {item.comments ? <Text style={styles.itemMeta}>{t.fields.comments}: {item.comments}</Text> : null}
         </View>
         {canWrite && (
           <View style={styles.itemActions}>
@@ -323,11 +312,11 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
         <View style={{ flex: 1 }}>
           <Text style={styles.itemTitle}>{getTypeName(item.offering_type)}</Text>
           <Text style={styles.itemMeta}>
-            {MONTHS[item.month] || `Mwezi ${item.month}`} {item.year}
+            {monthName(item.month) || t.common.monthFallback(item.month)} {item.year}
           </Text>
-          <Text style={styles.itemMeta}>Kiasi: <Text style={styles.highlight}>{formatMoney(parseFloat(item.amount))}</Text></Text>
-          {item.church_share ? <Text style={styles.itemMeta}>Sehemu ya Kanisa: {formatMoney(parseFloat(item.church_share))}</Text> : null}
-          {item.notes ? <Text style={styles.itemMeta}>Maoni: {item.notes}</Text> : null}
+          <Text style={styles.itemMeta}>{t.fields.amount}: <Text style={styles.highlight}>{formatMoney(parseFloat(item.amount))}</Text></Text>
+          {item.church_share ? <Text style={styles.itemMeta}>{t.churchDetail.churchShare}: {formatMoney(parseFloat(item.church_share))}</Text> : null}
+          {item.notes ? <Text style={styles.itemMeta}>{t.fields.comments}: {item.notes}</Text> : null}
         </View>
         {canWrite && (
           <View style={styles.itemActions}>
@@ -348,19 +337,19 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.tabBar}>
-        {(["info", "evangelism", "offerings"] as TabType[]).map((t) => (
+        {(["info", "evangelism", "offerings"] as TabType[]).map((tabKey) => (
           <TouchableOpacity
-            key={t}
-            style={[styles.tab, tab === t && styles.tabActive]}
-            onPress={() => setTab(t)}
+            key={tabKey}
+            style={[styles.tab, tab === tabKey && styles.tabActive]}
+            onPress={() => setTab(tabKey)}
           >
             <Icon
-              name={t === "info" ? "information" : t === "evangelism" ? "account-heart" : "cash"}
+              name={tabKey === "info" ? "information" : tabKey === "evangelism" ? "account-heart" : "cash"}
               size={16}
-              color={tab === t ? colors.surface : colors.textMuted}
+              color={tab === tabKey ? colors.surface : colors.textMuted}
             />
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === "info" ? "Taarifa" : t === "evangelism" ? "Uinjilisti" : "Matoleo"}
+            <Text style={[styles.tabText, tab === tabKey && styles.tabTextActive]}>
+              {tabKey === "info" ? t.churchDetail.tabInfo : tabKey === "evangelism" ? t.churchDetail.tabEvangelism : t.churchDetail.tabOfferings}
             </Text>
           </TouchableOpacity>
         ))}
@@ -376,7 +365,7 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
             renderItem={renderEvItem}
             refreshing={loading}
             onRefresh={loadData}
-            ListEmptyComponent={<EmptyState message="Hakuna taarifa za uinjilisti. Bonyeza + kuongeza." />}
+            ListEmptyComponent={<EmptyState message={t.churchDetail.evEmpty} />}
             contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           />
           {canWrite && <FAB onPress={openAddEv} />}
@@ -389,7 +378,7 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
             renderItem={renderOffItem}
             refreshing={loading}
             onRefresh={loadData}
-            ListEmptyComponent={<EmptyState message="Hakuna matoleo. Bonyeza + kuongeza." />}
+            ListEmptyComponent={<EmptyState message={t.churchDetail.offEmpty} />}
             contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           />
           {canWrite && <FAB onPress={openAddOff} />}
@@ -402,41 +391,41 @@ export default function ChurchDetailScreen({ route, navigation }: Props) {
             <View style={styles.modalContent}>
               <Text style={styles.modalTitle}>
                 {isEvModal
-                  ? (editingEv ? "Hariri Uinjilisti" : "Ongeza Uinjilisti")
-                  : (editingOff ? "Hariri Toleo" : "Ongeza Toleo")}
+                  ? (editingEv ? t.churchDetail.editEv : t.churchDetail.addEv)
+                  : (editingOff ? t.churchDetail.editOff : t.churchDetail.addOff)}
               </Text>
               <Text style={styles.modalSub}>{church.name}</Text>
 
               {isEvModal ? (
                 <>
-                  <SelectPicker label="Mwezi *" options={MONTH_OPTIONS} value={evForm.month} onChange={(v) => setEvForm({ ...evForm, month: v })} />
-                  <SelectPicker label="Mwaka *" options={YEAR_OPTIONS} value={evForm.year} onChange={(v) => setEvForm({ ...evForm, year: v })} />
-                  <Input label="Waliobatizwa" value={evForm.baptized} onChangeText={(t) => setEvForm({ ...evForm, baptized: t })} keyboardType="numeric" placeholder="0" />
-                  <Input label="Walioongolewa" value={evForm.converted} onChangeText={(t) => setEvForm({ ...evForm, converted: t })} keyboardType="numeric" placeholder="0" />
-                  <Input label="Waliotembelewa" value={evForm.visited} onChangeText={(t) => setEvForm({ ...evForm, visited: t })} keyboardType="numeric" placeholder="0" />
-                  <Input label="Waliosaidika" value={evForm.supported} onChangeText={(t) => setEvForm({ ...evForm, supported: t })} keyboardType="numeric" placeholder="0" />
-                  <Input label="Maoni" value={evForm.comments} onChangeText={(t) => setEvForm({ ...evForm, comments: t })} placeholder="Maelezo zaidi..." />
+                  <SelectPicker label={t.churchDetail.monthRequiredLabel} options={monthChoices} value={evForm.month} onChange={(v) => setEvForm({ ...evForm, month: v })} />
+                  <SelectPicker label={t.churchDetail.yearRequiredLabel} options={YEAR_OPTIONS} value={evForm.year} onChange={(v) => setEvForm({ ...evForm, year: v })} />
+                  <Input label={t.fields.baptized} value={evForm.baptized} onChangeText={(text) => setEvForm({ ...evForm, baptized: text })} keyboardType="numeric" placeholder="0" />
+                  <Input label={t.fields.reached} value={evForm.converted} onChangeText={(text) => setEvForm({ ...evForm, converted: text })} keyboardType="numeric" placeholder="0" />
+                  <Input label={t.fields.visited} value={evForm.visited} onChangeText={(text) => setEvForm({ ...evForm, visited: text })} keyboardType="numeric" placeholder="0" />
+                  <Input label={t.fields.supported} value={evForm.supported} onChangeText={(text) => setEvForm({ ...evForm, supported: text })} keyboardType="numeric" placeholder="0" />
+                  <Input label={t.fields.comments} value={evForm.comments} onChangeText={(text) => setEvForm({ ...evForm, comments: text })} placeholder={t.churchDetail.detailsPlaceholder} />
                 </>
               ) : (
                 <>
                   <SelectPicker
-                    label="Aina ya Toleo *"
+                    label={t.churchDetail.offTypeLabel}
                     options={offeringTypes.map((ot) => ({ label: ot.name, value: ot.id.toString() }))}
                     value={offForm.offering_type}
                     onChange={(v) => setOffForm({ ...offForm, offering_type: v })}
-                    emptyText="Hakuna aina za matoleo zilizosajiliwa."
+                    emptyText={t.churchDetail.offTypesEmpty}
                   />
-                  <Input label="Kiasi (TSh) *" value={offForm.amount} onChangeText={(t) => setOffForm({ ...offForm, amount: t })} keyboardType="numeric" placeholder="0" />
-                  <SelectPicker label="Mwezi" options={MONTH_OPTIONS} value={offForm.month} onChange={(v) => setOffForm({ ...offForm, month: v })} />
-                  <SelectPicker label="Mwaka" options={YEAR_OPTIONS} value={offForm.year} onChange={(v) => setOffForm({ ...offForm, year: v })} />
-                  <Input label="Maoni" value={offForm.notes} onChangeText={(t) => setOffForm({ ...offForm, notes: t })} placeholder="Maelezo zaidi..." />
+                  <Input label={t.churchDetail.amountTshRequired} value={offForm.amount} onChangeText={(text) => setOffForm({ ...offForm, amount: text })} keyboardType="numeric" placeholder="0" />
+                  <SelectPicker label={t.fields.month} options={monthChoices} value={offForm.month} onChange={(v) => setOffForm({ ...offForm, month: v })} />
+                  <SelectPicker label={t.fields.year} options={YEAR_OPTIONS} value={offForm.year} onChange={(v) => setOffForm({ ...offForm, year: v })} />
+                  <Input label={t.fields.comments} value={offForm.notes} onChangeText={(text) => setOffForm({ ...offForm, notes: text })} placeholder={t.churchDetail.detailsPlaceholder} />
                 </>
               )}
 
               <View style={styles.modalActions}>
-                <Button title="Ghairi" onPress={() => setModalVisible(false)} variant="outline" style={styles.modalBtn} />
+                <Button title={t.common.cancel} onPress={() => setModalVisible(false)} variant="outline" style={styles.modalBtn} />
                 <Button
-                  title="Hifadhi"
+                  title={t.common.save}
                   onPress={isEvModal ? saveEvangelism : saveOffering}
                   variant="primary"
                   style={styles.modalBtn}

@@ -16,6 +16,7 @@ import {
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import { colors } from "../theme/colors";
 import { typography } from "../theme/typography";
+import { useI18n } from "../i18n";
 
 interface CardProps {
   children: React.ReactNode;
@@ -171,8 +172,9 @@ interface SelectPickerProps {
 }
 
 export function SelectPicker({ label, options, value, onChange, emptyText }: SelectPickerProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const selectedLabel = options.find((o) => o.value === value)?.label || emptyText || "Chagua...";
+  const selectedLabel = options.find((o) => o.value === value)?.label || emptyText || t.common.choose;
   return (
     <View style={styles.inputContainer}>
       <Text style={styles.label}>{label}</Text>
@@ -187,7 +189,7 @@ export function SelectPicker({ label, options, value, onChange, emptyText }: Sel
       {open && (
         <ScrollView style={styles.dropdownList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
           {options.length === 0 ? (
-            <Text style={[styles.noDataText, { padding: 12 }]}>{emptyText || "Hakuna chaguo."}</Text>
+            <Text style={[styles.noDataText, { padding: 12 }]}>{emptyText || t.common.noOptions}</Text>
           ) : (
             options.map((opt) => (
               <TouchableOpacity

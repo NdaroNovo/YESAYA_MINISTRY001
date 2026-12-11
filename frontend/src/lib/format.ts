@@ -1,55 +1,39 @@
-export const MONTHS = [
-  "",
-  "Januari",
-  "Februari",
-  "Machi",
-  "Aprili",
-  "Mei",
-  "Juni",
-  "Julai",
-  "Agosti",
-  "Septemba",
-  "Oktoba",
-  "Novemba",
-  "Desemba",
-]
+import { languageState } from "@/i18n/language"
+import { appConfig } from "@/lib/config"
 
-export const MONTHS_SHORT = ["", "Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ago", "Sep", "Okt", "Nov", "Des"]
+export const CURRENT_YEAR = new Date().getFullYear()
+export const CURRENT_MONTH = new Date().getMonth() + 1
+export const YEARS = Array.from({ length: 8 }, (_, i) => CURRENT_YEAR - i)
+export const MONTH_NUMBERS = Array.from({ length: 12 }, (_, i) => i + 1)
 
-export const ROLE_LABELS: Record<string, string> = {
-  super_admin: "Super Admin",
-  jimbo_admin: "Jimbo Admin",
-  mtaa_leader: "Kiongozi wa Mtaa",
-  church_leader: "Kiongozi wa Kanisa",
-  viewer: "Mwangaliaji",
+/** Jina la mwezi (1-12) kwa lugha ya sasa. */
+export function monthName(month: number): string {
+  return languageState.messages.months[month] ?? ""
 }
 
-export const ROLE_LEVELS: Record<string, number> = {
-  viewer: 0,
-  church_leader: 1,
-  mtaa_leader: 2,
-  jimbo_admin: 3,
-  super_admin: 4,
+export function monthShortName(month: number): string {
+  return languageState.messages.monthsShort[month] ?? ""
 }
 
-export function roleAtLeast(role: string | undefined | null, min: keyof typeof ROLE_LEVELS) {
-  if (!role) return false
-  return (ROLE_LEVELS[role] ?? -1) >= ROLE_LEVELS[min]
+export function periodLabel(month: number, year: number): string {
+  return `${monthName(month)} ${year}`
 }
 
-export function formatMoney(value: number | string | null | undefined) {
-  const n = Number(value || 0)
-  return `TSh ${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+export function formatMoney(value: number | string | null | undefined): string {
+  return `${appConfig.currency} ${Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`
 }
 
-export function formatNumber(value: number | string | null | undefined) {
+export function formatNumber(value: number | string | null | undefined): string {
   return Number(value || 0).toLocaleString("en-US")
 }
 
-export function formatDateTime(value: string | null | undefined) {
+export function formatDate(value: Date = new Date()): string {
+  return value.toLocaleDateString("en-GB")
+}
+
+export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "—"
-  const d = new Date(value)
-  return d.toLocaleString("en-GB", {
+  return new Date(value).toLocaleString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -58,61 +42,56 @@ export function formatDateTime(value: string | null | undefined) {
   })
 }
 
-export function timeAgo(value: string) {
-  const diff = (Date.now() - new Date(value).getTime()) / 1000
-  if (diff < 60) return "Sasa hivi"
-  if (diff < 3600) return `Dakika ${Math.floor(diff / 60)} zilizopita`
-  if (diff < 86400) return `Saa ${Math.floor(diff / 3600)} zilizopita`
-  if (diff < 172800) return "Jana"
-  return `Siku ${Math.floor(diff / 86400)} zilizopita`
+export function timeAgo(value: string): string {
+  const time = languageState.messages.time
+  const seconds = (Date.now() - new Date(value).getTime()) / 1000
+  if (seconds < 60) return time.justNow
+  if (seconds < 3600) return time.minutesAgo(Math.floor(seconds / 60))
+  if (seconds < 86400) return time.hoursAgo(Math.floor(seconds / 3600))
+  if (seconds < 172800) return time.yesterday
+  return time.daysAgo(Math.floor(seconds / 86400))
 }
 
-export const CURRENT_YEAR = new Date().getFullYear()
-export const CURRENT_MONTH = new Date().getMonth() + 1
-export const YEARS = Array.from({ length: 8 }, (_, i) => CURRENT_YEAR - i)
+// ---------- Tarehe (ISO "YYYY-MM-DD", saa za kifaa) ----------
 
-export function toList<T>(data: T[] | { results: T[] }): T[] {
-  return Array.isArray(data) ? data : data?.results ?? []
+const pad = (value: number) => String(value).padStart(2, "0")
+
+/** Tarehe kama "YYYY-MM-DD" bila kubadilishwa na saa za dunia (timezone). */
+export function toIsoDate(value: Date): string {
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
 }
 
-/** Geuza kosa la API (DRF) kuwa ujumbe unaosomeka. */
-export function errorMessage(error: unknown, fallback = "Kuna tatizo. Jaribu tena."): string {
-  const err = error as { response?: { status?: number; data?: unknown }; request?: unknown }
-  if (err?.response) {
-    const data = err.response.data
-    if (err.response.status === 403) {
-      const detail = (data as { detail?: string })?.detail
-      return detail && !detail.startsWith("You do not") ? detail : "Huna ruhusa ya kufanya kitendo hiki."
-    }
-    if (typeof data === "string") return fallback
-    if (data && typeof data === "object") {
-      const parts: string[] = []
-      for (const [key, val] of Object.entries(data as Record<string, unknown>)) {
-        const msg = Array.isArray(val) ? val.join(" ") : String(val)
-        parts.push(key === "detail" || key === "non_field_errors" ? msg : `${FIELD_LABELS[key] || key}: ${msg}`)
-      }
-      if (parts.length) return parts.join("\n")
-    }
-    return fallback
-  }
-  if (err?.request) return "Haiwezi kufikia server. Hakikisha una mtandao."
-  return fallback
+export function todayIso(): string {
+  return toIsoDate(new Date())
 }
 
-const FIELD_LABELS: Record<string, string> = {
-  name: "Jina",
-  username: "Jina la mtumiaji",
-  password: "Nenosiri",
-  email: "Barua pepe",
-  jimbo: "Jimbo",
-  mtaa: "Mtaa",
-  church: "Kanisa",
-  amount: "Kiasi",
-  month: "Mwezi",
-  year: "Mwaka",
-  offering_type: "Aina ya toleo",
-  assigned_mtaa: "Mtaa",
-  assigned_church: "Kanisa",
-  slug: "Kitambulisho",
-  member_count: "Wanachama",
+/** "YYYY-MM-DD" -> Date ya saa sita mchana (inaepuka kuruka siku kwa sababu ya timezone). */
+export function parseIsoDate(value: string | null | undefined): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "")
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12) : null
+}
+
+/** "Alhamisi, 11 Desemba 2026" / "Thursday, 11 December 2026" */
+export function formatLongDate(value: string | null | undefined): string {
+  const date = parseIsoDate(value)
+  if (!date) return ""
+  const t = languageState.messages
+  return `${t.weekdays[date.getDay()]}, ${date.getDate()} ${t.months[date.getMonth() + 1]} ${date.getFullYear()}`
+}
+
+/** "11 Des 2026" */
+export function formatShortDate(value: string | null | undefined): string {
+  const date = parseIsoDate(value)
+  if (!date) return ""
+  return `${date.getDate()} ${monthShortName(date.getMonth() + 1)} ${date.getFullYear()}`
+}
+
+/** Tarehe ya taarifa kwenye jedwali: tarehe kamili ikiwepo, vinginevyo mwezi na mwaka (taarifa za zamani). */
+export function recordDateLabel(record: { record_date?: string | null; month: number; year: number }): string {
+  return record.record_date ? formatShortDate(record.record_date) : periodLabel(record.month, record.year)
+}
+
+/** Tarehe ya kuweka kwenye fomu ya kuhariri: tarehe iliyohifadhiwa, au siku ya kwanza ya mwezi kwa taarifa za zamani. */
+export function recordDateValue(record: { record_date?: string | null; month: number; year: number }): string {
+  return record.record_date ?? `${record.year}-${pad(record.month)}-01`
 }

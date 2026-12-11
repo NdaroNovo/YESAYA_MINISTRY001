@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import * as Location from "expo-location";
 import { setLastLocation } from "../api/client";
+import { getMessages } from "../i18n";
 
 interface LocationData {
   latitude: number;
@@ -19,7 +20,7 @@ export function useLocation() {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        setError("Ruhusa ya location haijatolewa.");
+        setError(getMessages().location.permissionDenied);
         return null;
       }
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -32,7 +33,7 @@ export function useLocation() {
       setLastLocation(data);
       return data;
     } catch (err: any) {
-      setError(err?.message || "Imeshindwa kupata location.");
+      setError(err?.message || getMessages().location.failed);
       return null;
     } finally {
       setLoading(false);

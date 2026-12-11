@@ -1,0 +1,52 @@
+# Blueprint ya Render: API (FastAPI) + Web (Next.js).
+# Render haina MySQL ya ndani: tengeneza MySQL kwingine (mf. Aiven, Railway, cPanel)
+# kisha weka DATABASE_URL kwenye dashboard ya Render:
+#   mysql+pymysql://USER:PASSWORD@HOST:3306/DBNAME?charset=utf8mb4
+services:
+  - type: web
+    name: yesaya-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Plan ya bure haina preDeployCommand: migrations na seed vinaendeshwa kabla ya server kuwaka.
+    startCommand: alembic upgrade head && python -m app.cli seed-defaults && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false # mf. https://yesaya-web.onrender.com
+      - key: LATEST_APP_VERSION
+        value: 1.2.0
+      - key: APK_DOWNLOAD_URL
+        sync: false # mf. https://yesaya-web.onrender.com/download
+      - key: INITIAL_ADMIN_USERNAME
+        sync: false # Super Admin wa kwanza (anaundwa mara moja tu)
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false # abadilishe baada ya kuingia mara ya kwanza
+
+  - type: web
+    name: yesaya-web
+    runtime: node
+    plan: free
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.1
+      # Anwani ya umma ya API (plan ya bure haipokei maombi ya mtandao wa ndani wa Render).
+      # Inasomwa wakati wa build: ukiibadilisha, fanya deploy upya ya yesaya-web.
+      - key: API_PROXY_TARGET
+        sync: false # mf. https://yesaya-api.onrender.com
+      - key: NEXT_PUBLIC_APK_URL
+        sync: false # mf. https://github.com/<akaunti>/<repo>/releases/latest/download/yesaya-ministry.apk
+      - key: NEXT_PUBLIC_APP_VERSION
+        value: 1.2.0

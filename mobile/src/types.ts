@@ -7,6 +7,13 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
+/** Kanisa ambalo kiongozi amepewa (kiongozi anaweza kuwa na makanisa zaidi ya moja). */
+export interface AssignedChurch {
+  id: number;
+  name: string;
+  mtaa_name: string;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -14,9 +21,45 @@ export interface User {
   full_name: string;
   role: UserRole;
   phone: string;
+  assigned_jimbo: number | null;
+  assigned_jimbo_name: string;
   assigned_mtaa: number | null;
+  assigned_mtaa_name: string;
+  assigned_churches: AssignedChurch[];
+  /** Kanisa la kwanza tu; tumia `assigned_churches` badala yake. */
   assigned_church: number | null;
+  assigned_church_name: string;
+  is_active: boolean;
   use_location: boolean;
+  /** Akaunti mpya au nenosiri lililowekwa na msimamizi: lazima abadilishe nenosiri kwanza. */
+  must_change_password: boolean;
+  /** Hubadilika picha ikibadilishwa; null kama hana picha. */
+  photo_version: string | null;
+  last_login?: string | null;
+  last_login_latitude?: string | number | null;
+  last_login_longitude?: string | number | null;
+  last_login_ip?: string | null;
+}
+
+/** Sehemu za wasifu ambazo mtumiaji anaweza kujihariri mwenyewe (PATCH /users/me/). */
+export interface ProfileUpdate {
+  username?: string;
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  use_location?: boolean;
+}
+
+export interface PasswordPolicy {
+  min_length: number;
+  require_complexity: boolean;
+}
+
+/** GET /config/ (umma, bila kuingia). */
+export interface PublicConfig {
+  password_policy: PasswordPolicy;
+  latest_app_version?: string;
+  apk_download_url?: string;
 }
 
 export interface Jimbo {

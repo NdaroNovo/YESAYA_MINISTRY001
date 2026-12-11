@@ -9,21 +9,10 @@ import { colors } from "../../theme/colors";
 import { typography } from "../../theme/typography";
 import { formatMoney } from "../../utils/helpers";
 import type { DashboardStats } from "../../types";
-
-const statIcons: Record<string, string> = {
-  "Makanisa": "church",
-  "Mitaa": "map-marker-multiple",
-  "Wanachama": "account-group",
-  "Waliobatizwa": "water",
-  "Waliokombolewa": "heart",
-  "Waliotembelewa": "walk",
-  "Waliosaidika": "hand-heart",
-  "Matoleo": "cash",
-  "Sehemu ya Kanisa": "bank",
-  "Inayoelekea Jimboni": "arrow-up-circle",
-};
+import { useI18n } from "../../i18n";
 
 export default function DashboardScreen() {
+  const { t } = useI18n();
   const { user } = useAuthStore();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,16 +40,16 @@ export default function DashboardScreen() {
   };
 
   const statItems = stats ? [
-    { label: "Mitaa", value: stats.total_mitaa },
-    { label: "Makanisa", value: stats.total_churches },
-    { label: "Wanachama", value: stats.total_members },
-    { label: "Waliobatizwa", value: stats.total_baptized },
-    { label: "Waliokombolewa", value: stats.total_converted },
-    { label: "Waliotembelewa", value: stats.total_visited },
-    { label: "Waliosaidika", value: stats.total_supported },
-    { label: "Matoleo (TSh)", value: formatMoney(stats.total_offerings) },
-    { label: "Sehemu ya Kanisa (TSh)", value: formatMoney(stats.church_share) },
-    { label: "Inayoelekea Jimboni (TSh)", value: formatMoney(stats.field_share) },
+    { label: t.dashboard.mitaa, value: stats.total_mitaa, icon: "map-marker-multiple" },
+    { label: t.dashboard.churches, value: stats.total_churches, icon: "church" },
+    { label: t.dashboard.members, value: stats.total_members, icon: "account-group" },
+    { label: t.dashboard.baptized, value: stats.total_baptized, icon: "water" },
+    { label: t.dashboard.converted, value: stats.total_converted, icon: "heart" },
+    { label: t.dashboard.visited, value: stats.total_visited, icon: "walk" },
+    { label: t.dashboard.supported, value: stats.total_supported, icon: "hand-heart" },
+    { label: t.dashboard.offeringsTsh, value: formatMoney(stats.total_offerings), icon: "cash" },
+    { label: t.dashboard.churchShareTsh, value: formatMoney(stats.church_share), icon: "bank" },
+    { label: t.dashboard.fieldShareTsh, value: formatMoney(stats.field_share), icon: "arrow-up-circle" },
   ] : [];
 
   return (
@@ -70,12 +59,12 @@ export default function DashboardScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <Header
-          title={`Habari, ${user?.full_name || user?.username || ""}`}
-          subtitle="Muhtasari wa mfumo wa YESAYA MINISTRY"
+          title={t.dashboard.greeting(user?.full_name || user?.username || "")}
+          subtitle={t.dashboard.subtitle}
         />
 
         {loading ? (
-          <Text style={styles.loading}>Inapakia...</Text>
+          <Text style={styles.loading}>{t.common.loading}</Text>
         ) : stats ? (
           <View style={styles.grid}>
             {statItems.map((item) => (
@@ -86,14 +75,14 @@ export default function DashboardScreen() {
                     <Text style={styles.statLabel}>{item.label}</Text>
                   </View>
                   <View style={styles.iconCircle}>
-                    <Icon name={statIcons[item.label.replace(" (TSh)", "")] || "chart-box"} size={22} color={colors.accent} />
+                    <Icon name={item.icon} size={22} color={colors.accent} />
                   </View>
                 </View>
               </Card>
             ))}
           </View>
         ) : (
-          <EmptyState message="Imeshindwa kupakia taarifa. Hakikisha una intaneti, kisha vuta chini kujaribu tena." />
+          <EmptyState message={t.dashboard.loadFailed} />
         )}
       </ScrollView>
     </SafeAreaView>

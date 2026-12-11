@@ -12,7 +12,9 @@ import { Card, SelectPicker, Button } from "../../components/common";
 import { jimboApi, mtaaApi, churchApi, evangelismApi, offeringApi, offeringTypeApi } from "../../api/services";
 import { colors } from "../../theme/colors";
 import { typography } from "../../theme/typography";
-import { formatMoney, MONTHS } from "../../utils/helpers";
+import { formatMoney, monthName, monthOptions, apiErrorMessage, defaultChurchId, firstExistingId } from "../../utils/helpers";
+import { useAuthStore } from "../../store/authStore";
+import { useI18n } from "../../i18n";
 import type { Jimbo, Mtaa, Church, EvangelismRecord, Offering, OfferingType } from "../../types";
 
 type ReportType = "jimbo" | "mtaa" | "kanisa";
@@ -21,17 +23,11 @@ const YEAR_OPTIONS = Array.from({ length: 10 }, (_, i) => {
   const y = (new Date().getFullYear() - i).toString();
   return { label: y, value: y };
 });
-const MONTH_OPTIONS = [
-  { label: "Mwaka Mzima", value: "" },
-  { label: "Januari", value: "1" }, { label: "Februari", value: "2" },
-  { label: "Machi", value: "3" }, { label: "Aprili", value: "4" },
-  { label: "Mei", value: "5" }, { label: "Juni", value: "6" },
-  { label: "Julai", value: "7" }, { label: "Agosti", value: "8" },
-  { label: "Septemba", value: "9" }, { label: "Oktoba", value: "10" },
-  { label: "Novemba", value: "11" }, { label: "Desemba", value: "12" },
-];
 
 export default function ReportsScreen() {
+  const { t } = useI18n();
+  const user = useAuthStore((state) => state.user);
+  const monthChoices = [{ label: t.reports.wholeYear, value: "" }, ...monthOptions()];
   const [reportType, setReportType] = useState<ReportType>("kanisa");
   const [year, setYear] = useState(new Date().getFullYear().toString());
   const [month, setMonth] = useState("");
@@ -53,45 +49,51 @@ export default function ReportsScreen() {
 
   const STORAGE_KEY = "reports_last_state";
 
-  const notify = (msg: string) => Alert.alert("✅ Imekamilika", msg);
+  const notify = (msg: string) => Alert.alert(t.reports.done, msg);
 
   useEffect(() => {
     (async () => {
-      const [jr, mr, cr, otr] = await Promise.all([
-        jimboApi.get(), mtaaApi.get(), churchApi.get(), offeringTypeApi.get(),
-      ]);
-      setJimboList(jr.data);
-      setMtaaList(mr.data);
-      setChurchList(cr.data);
-      setOfferingTypes(otr.data);
-
+      let jimbos: Jimbo[] = [];
+      let mitaa: Mtaa[] = [];
+      let churches: Church[] = [];
       try {
-        const saved = await AsyncStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const s = JSON.parse(saved);
-          if (s.reportType) setReportType(s.reportType);
-          if (s.year) setYear(s.year);
-          if (s.month !== undefined) setMonth(s.month);
-          if (s.selectedJimbo) setSelectedJimbo(s.selectedJimbo);
-          else if (jr.data.length) setSelectedJimbo(jr.data[0].id.toString());
-          if (s.selectedMtaa) setSelectedMtaa(s.selectedMtaa);
-          else if (mr.data.length) setSelectedMtaa(mr.data[0].id.toString());
-          if (s.selectedChurch) setSelectedChurch(s.selectedChurch);
-          else if (cr.data.length) setSelectedChurch(cr.data[0].id.toString());
-          if (s.reportTitle) setReportTitle(s.reportTitle);
-          if (s.evangelism) setEvangelism(s.evangelism);
-          if (s.offerings) setOfferings(s.offerings);
-          if (s.generated) setGenerated(true);
-        } else {
-          if (jr.data.length) setSelectedJimbo(jr.data[0].id.toString());
-          if (mr.data.length) setSelectedMtaa(mr.data[0].id.toString());
-          if (cr.data.length) setSelectedChurch(cr.data[0].id.toString());
-        }
-      } catch {
-        if (jr.data.length) setSelectedJimbo(jr.data[0].id.toString());
-        if (mr.data.length) setSelectedMtaa(mr.data[0].id.toString());
-        if (cr.data.length) setSelectedChurch(cr.data[0].id.toString());
+        const [jr, mr, cr, otr] = await Promise.all([
+          jimboApi.get(), mtaaApi.get(), churchApi.get(), offeringTypeApi.get(),
+        ]);
+        jimbos = jr.data;
+        mitaa = mr.data;
+        churches = cr.data;
+        setJimboList(jimbos);
+        setMtaaList(mitaa);
+        setChurchList(churches);
+        setOfferingTypes(otr.data);
+      } catch (err) {
+        Alert.alert(t.common.error, apiErrorMessage(err, t.reports.loadFailed));
       }
+
+      let saved: Record<string, any> = {};
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (raw) saved = JSON.parse(raw) || {};
+      } catch {}
+
+      // Server inarudisha eneo la mtumiaji tu; chaguo lililohifadhiwa linatumika kama bado linaonekana.
+      const churchId = firstExistingId(churches, saved.selectedChurch, defaultChurchId(user, churches), churches[0]?.id);
+      const church = churches.find((c) => c.id.toString() === churchId);
+      const mtaaId = firstExistingId(mitaa, saved.selectedMtaa, user?.assigned_mtaa, church?.mtaa, mitaa[0]?.id);
+      const mtaa = mitaa.find((m) => m.id.toString() === mtaaId);
+      const jimboId = firstExistingId(jimbos, saved.selectedJimbo, user?.assigned_jimbo, mtaa?.jimbo, jimbos[0]?.id);
+      setSelectedJimbo(jimboId);
+      setSelectedMtaa(mtaaId);
+      setSelectedChurch(churchId);
+
+      if (saved.reportType) setReportType(saved.reportType);
+      if (saved.year) setYear(saved.year);
+      if (saved.month !== undefined) setMonth(saved.month);
+      if (saved.reportTitle) setReportTitle(saved.reportTitle);
+      if (Array.isArray(saved.evangelism)) setEvangelism(saved.evangelism);
+      if (Array.isArray(saved.offerings)) setOfferings(saved.offerings);
+      if (saved.generated) setGenerated(true);
       listsLoaded.current = true;
     })();
   }, []);
@@ -106,15 +108,15 @@ export default function ReportsScreen() {
 
   const generateReport = useCallback(async () => {
     if (reportType === "kanisa" && !selectedChurch) {
-      Alert.alert("Tafadhali", "Chagua kanisa kwanza.");
+      Alert.alert(t.common.please, t.reports.chooseChurchFirst);
       return;
     }
     if (reportType === "mtaa" && !selectedMtaa) {
-      Alert.alert("Tafadhali", "Chagua mtaa kwanza.");
+      Alert.alert(t.common.please, t.reports.chooseMtaaFirst);
       return;
     }
     if (reportType === "jimbo" && !selectedJimbo) {
-      Alert.alert("Tafadhali", "Chagua jimbo kwanza.");
+      Alert.alert(t.common.please, t.reports.chooseJimboFirst);
       return;
     }
     setLoading(true);
@@ -155,14 +157,14 @@ export default function ReportsScreen() {
           generated: true,
         }));
       } catch {}
-      notify("Ripoti imetengenezwa! Unaweza kushare au kuprint.");
+      notify(t.reports.generated);
     } catch {
-      Alert.alert("Kosa", "Imeshindwa kupakia taarifa. Hakikisha umeunganishwa na mtandao.");
+      Alert.alert(t.common.error, t.reports.loadFailed);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [reportType, selectedChurch, selectedMtaa, selectedJimbo, month, year]);
+  }, [reportType, selectedChurch, selectedMtaa, selectedJimbo, month, year, t]);
 
   const evTotals = {
     baptized: evangelism.reduce((s, e) => s + e.baptized, 0),
@@ -180,25 +182,28 @@ export default function ReportsScreen() {
     return jimboList.find((j) => j.id.toString() === selectedJimbo)?.name || "";
   };
 
-  const periodLabel = month ? `${MONTHS[parseInt(month, 10)]} ${year}` : `Mwaka ${year}`;
+  const periodLabel = month ? `${monthName(parseInt(month, 10))} ${year}` : t.reports.yearPeriod(year);
 
   const buildHTML = () => {
-    const title = reportTitle || `TAARIFA RASMI — ${getLabel().toUpperCase()}`;
-    const now = new Date().toLocaleString("sw-TZ", {
+    const p = t.reportPdf;
+    const title = reportTitle || p.defaultTitle(getLabel().toUpperCase());
+    const now = new Date().toLocaleString(t.common.numberLocale, {
       year: "numeric", month: "long", day: "numeric",
       hour: "2-digit", minute: "2-digit",
     });
     const entityName = getLabel();
-    const levelLabel = reportType === "jimbo" ? "JIMBO" : reportType === "mtaa" ? "MTAA" : "KANISA";
-    const refCode = `${levelLabel.charAt(0)}${year}${month ? month.toString().padStart(2,"0") : "00"}`;
+    const levelLabel = reportType === "jimbo" ? p.levelJimbo : reportType === "mtaa" ? p.levelMtaa : p.levelChurch;
+    // Kumbukumbu haibadiliki na lugha: J = Jimbo, M = Mtaa, K = Kanisa
+    const refPrefix = reportType === "jimbo" ? "J" : reportType === "mtaa" ? "M" : "K";
+    const refCode = `${refPrefix}${year}${month ? month.toString().padStart(2,"0") : "00"}`;
 
     // ── Mchanganuo wa Matoleo kwa aina ──────────────────────────────
     const offByType: Record<number, { name: string; kind: string; rows: Offering[]; total: number; churchTotal: number; fieldTotal: number }> = {};
     offerings.forEach((o) => {
       if (!offByType[o.offering_type]) {
-        const ot = offeringTypes.find((t) => t.id === o.offering_type);
+        const ot = offeringTypes.find((type) => type.id === o.offering_type);
         offByType[o.offering_type] = {
-          name: ot?.name || `Aina #${o.offering_type}`,
+          name: ot?.name || t.reports.typeFallback(o.offering_type),
           kind: ot?.kind || "",
           rows: [],
           total: 0,
@@ -216,7 +221,7 @@ export default function ReportsScreen() {
       const rows = grp.rows.map((o, i) => `
         <tr>
           <td class="ctr">${i + 1}</td>
-          <td>${MONTHS[o.month] || o.month} ${o.year}</td>
+          <td>${monthName(o.month) || o.month} ${o.year}</td>
           <td class="num">${formatMoney(parseFloat(o.amount))}</td>
           <td class="num">${formatMoney(parseFloat(o.church_share || "0"))}</td>
           <td class="num">${formatMoney(parseFloat(o.field_share || "0"))}</td>
@@ -226,7 +231,7 @@ export default function ReportsScreen() {
         <tr class="tr-type"><th colspan="6">${idx + 1}. ${grp.name.toUpperCase()}${grp.kind ? ` — ${grp.kind}` : ""}</th></tr>
         ${rows}
         <tr class="tr-sub">
-          <td colspan="2" class="num">Jumla ndogo:</td>
+          <td colspan="2" class="num">${p.subtotal}</td>
           <td class="num">${formatMoney(grp.total)}</td>
           <td class="num">${formatMoney(grp.churchTotal)}</td>
           <td class="num">${formatMoney(grp.fieldTotal)}</td>
@@ -235,7 +240,7 @@ export default function ReportsScreen() {
     }).join("");
 
     const offEmpty = offerings.length === 0
-      ? `<tr><td colspan="6" style="text-align:center;color:#999;font-style:italic;padding:14px">Hakuna rekodi za matoleo kwa kipindi hiki</td></tr>`
+      ? `<tr><td colspan="6" style="text-align:center;color:#999;font-style:italic;padding:14px">${p.noOffRecords}</td></tr>`
       : "";
 
     // ── Mchanganuo wa Uinjilisti ──────────────────────────────────────
@@ -243,21 +248,21 @@ export default function ReportsScreen() {
       ? evangelism.map((e, i) => `
         <tr>
           <td style="text-align:center">${i + 1}</td>
-          <td>${MONTHS[e.month] || e.month} ${e.year}</td>
+          <td>${monthName(e.month) || e.month} ${e.year}</td>
           <td style="text-align:center">${e.baptized}</td>
           <td style="text-align:center">${e.converted}</td>
           <td style="text-align:center">${e.visited}</td>
           <td style="text-align:center">${e.supported}</td>
           <td>${e.comments || "—"}</td>
         </tr>`).join("")
-      : `<tr><td colspan="7" style="text-align:center;color:#999;font-style:italic;padding:14px">Hakuna rekodi za uinjilisti kwa kipindi hiki</td></tr>`;
+      : `<tr><td colspan="7" style="text-align:center;color:#999;font-style:italic;padding:14px">${p.noEvRecords}</td></tr>`;
 
     // ── Totals ────────────────────────────────────────────────────────
     const churchGrand = offerings.reduce((s, o) => s + parseFloat(o.church_share || "0"), 0);
     const fieldGrand = offerings.reduce((s, o) => s + parseFloat(o.field_share || "0"), 0);
 
     return `<!DOCTYPE html>
-<html lang="sw"><head>
+<html lang="${p.htmlLang}"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width"/>
 <title>${title}</title>
@@ -321,48 +326,48 @@ export default function ReportsScreen() {
 
 <!-- META INFO -->
 <table class="meta-tbl">
-  <tr><td class="lbl">Kiwango cha Taarifa</td><td class="val">${levelLabel}</td>
-      <td class="lbl">Jina / Eneo</td><td class="val">${entityName}</td></tr>
-  <tr><td class="lbl">Kipindi cha Taarifa</td><td class="val">${periodLabel}</td>
-      <td class="lbl">Tarehe ya Kutoa</td><td class="val">${now}</td></tr>
-  <tr><td class="lbl">Nambari ya Kumbukumbu</td><td class="val">${refCode}</td>
-      <td class="lbl">Aina ya Taarifa</td><td class="val">Kifedha na Uinjilisti</td></tr>
+  <tr><td class="lbl">${p.reportLevel}</td><td class="val">${levelLabel}</td>
+      <td class="lbl">${p.nameArea}</td><td class="val">${entityName}</td></tr>
+  <tr><td class="lbl">${p.reportPeriod}</td><td class="val">${periodLabel}</td>
+      <td class="lbl">${p.issueDate}</td><td class="val">${now}</td></tr>
+  <tr><td class="lbl">${p.refNumber}</td><td class="val">${refCode}</td>
+      <td class="lbl">${p.reportKind}</td><td class="val">${p.reportKindValue}</td></tr>
 </table>
 
 <!-- KPI MUHTASARI -->
-<div class="sh">MUHTASARI WA JUMLA</div>
-<div class="ss">Nambari kuu za kipindi kilichochaguliwa</div>
+<div class="sh">${p.summaryHeading}</div>
+<div class="ss">${p.summarySub}</div>
 <table class="kpi-tbl">
   <tr>
-    <td class="money"><span class="kpi-val">${formatMoney(offTotal)}</span><span class="kpi-lbl">Jumla Matoleo (TSh)</span></td>
-    <td class="money"><span class="kpi-val">${formatMoney(churchGrand)}</span><span class="kpi-lbl">Sehemu ya Kanisa (TSh)</span></td>
-    <td class="money"><span class="kpi-val">${formatMoney(fieldGrand)}</span><span class="kpi-lbl">Inayoelekea Jimboni (TSh)</span></td>
-    <td class="ev"><span class="kpi-val">${evTotals.baptized}</span><span class="kpi-lbl">Waliobatizwa</span></td>
-    <td class="ev"><span class="kpi-val">${evTotals.converted}</span><span class="kpi-lbl">Walioongolewa</span></td>
-    <td class="ev"><span class="kpi-val">${evTotals.visited}</span><span class="kpi-lbl">Waliotembelewa</span></td>
-    <td class="ev"><span class="kpi-val">${evTotals.supported}</span><span class="kpi-lbl">Waliosaidika</span></td>
+    <td class="money"><span class="kpi-val">${formatMoney(offTotal)}</span><span class="kpi-lbl">${p.totalOfferingsTsh}</span></td>
+    <td class="money"><span class="kpi-val">${formatMoney(churchGrand)}</span><span class="kpi-lbl">${p.churchShareTsh}</span></td>
+    <td class="money"><span class="kpi-val">${formatMoney(fieldGrand)}</span><span class="kpi-lbl">${p.fieldShareTsh}</span></td>
+    <td class="ev"><span class="kpi-val">${evTotals.baptized}</span><span class="kpi-lbl">${t.fields.baptized}</span></td>
+    <td class="ev"><span class="kpi-val">${evTotals.converted}</span><span class="kpi-lbl">${t.fields.reached}</span></td>
+    <td class="ev"><span class="kpi-val">${evTotals.visited}</span><span class="kpi-lbl">${t.fields.visited}</span></td>
+    <td class="ev"><span class="kpi-val">${evTotals.supported}</span><span class="kpi-lbl">${t.fields.supported}</span></td>
   </tr>
 </table>
 
 <!-- SEHEMU I: MATOLEO -->
-<div class="sh">SEHEMU I: TAARIFA ZA MATOLEO</div>
-<div class="ss">Mchanganuo kwa aina ya toleo — sehemu ya Kanisa na inayoelekea Jimboni imeonyeshwa kwa kila aina</div>
+<div class="sh">${p.section1Heading}</div>
+<div class="ss">${p.section1Sub}</div>
 <table class="data">
   <thead>
     <tr>
       <th style="width:22px" class="ctr">#</th>
-      <th style="width:90px">Kipindi</th>
-      <th class="num">Jumla (TSh)</th>
-      <th class="num">Kanisa (TSh)</th>
-      <th class="num">Jimbo (TSh)</th>
-      <th>Maelezo</th>
+      <th style="width:90px">${p.colPeriod}</th>
+      <th class="num">${p.colTotalTsh}</th>
+      <th class="num">${p.colChurchTsh}</th>
+      <th class="num">${p.colJimboTsh}</th>
+      <th>${p.colDetails}</th>
     </tr>
   </thead>
   <tbody>
     ${offTypeBlocks}
     ${offEmpty}
     ${offerings.length > 0 ? `<tr class="tr-grand">
-      <td colspan="2" class="num">JUMLA KUU — MATOLEO YOTE</td>
+      <td colspan="2" class="num">${p.grandTotalAllOfferings}</td>
       <td class="num">${formatMoney(offTotal)}</td>
       <td class="num">${formatMoney(churchGrand)}</td>
       <td class="num">${formatMoney(fieldGrand)}</td>
@@ -372,24 +377,24 @@ export default function ReportsScreen() {
 </table>
 
 <!-- SEHEMU II: UINJILISTI -->
-<div class="sh" style="margin-top:16px">SEHEMU II: TAARIFA ZA UINJILISTI</div>
-<div class="ss">Rekodi za shughuli za kiroho na ufuatiliaji wa waumini kwa kipindi kilichochaguliwa</div>
+<div class="sh" style="margin-top:16px">${p.section2Heading}</div>
+<div class="ss">${p.section2Sub}</div>
 <table class="data">
   <thead>
     <tr>
       <th style="width:22px" class="ctr">#</th>
-      <th style="width:90px">Kipindi</th>
-      <th class="ctr">Waliobatizwa</th>
-      <th class="ctr">Walioongolewa</th>
-      <th class="ctr">Waliotembelewa</th>
-      <th class="ctr">Waliosaidika</th>
-      <th>Maoni</th>
+      <th style="width:90px">${p.colPeriod}</th>
+      <th class="ctr">${t.fields.baptized}</th>
+      <th class="ctr">${t.fields.reached}</th>
+      <th class="ctr">${t.fields.visited}</th>
+      <th class="ctr">${t.fields.supported}</th>
+      <th>${p.colComments}</th>
     </tr>
   </thead>
   <tbody>
     ${evRows}
     ${evangelism.length > 0 ? `<tr class="tr-grand">
-      <td colspan="2" class="num">JUMLA KUU</td>
+      <td colspan="2" class="num">${p.grandTotal}</td>
       <td class="ctr">${evTotals.baptized}</td>
       <td class="ctr">${evTotals.converted}</td>
       <td class="ctr">${evTotals.visited}</td>
@@ -402,15 +407,15 @@ export default function ReportsScreen() {
 <!-- FOOTER -->
 <div class="ft">
   <div class="ft-left">
-    <div>Kumb: ${refCode} &nbsp;|&nbsp; ${entityName} &nbsp;|&nbsp; ${periodLabel}</div>
-    <div style="margin-top:2px;color:#999">Taarifa imetolewa kwa mfumo wa kielektroniki</div>
+    <div>${p.refShort}: ${refCode} &nbsp;|&nbsp; ${entityName} &nbsp;|&nbsp; ${periodLabel}</div>
+    <div style="margin-top:2px;color:#999">${p.electronic}</div>
   </div>
   <div class="ft-right">
-    <span class="sig"><div class="sig-line">Mhusika wa Fedha</div></span>
-    <span class="sig"><div class="sig-line">Msimamizi / Kiongozi</div></span>
+    <span class="sig"><div class="sig-line">${p.signatureFinance}</div></span>
+    <span class="sig"><div class="sig-line">${p.signatureLeader}</div></span>
   </div>
 </div>
-<div class="pg">— Mwisho wa Taarifa &mdash; ${now} —</div>
+<div class="pg">— ${p.endOfReport} &mdash; ${now} —</div>
 
 </body></html>`;
   };
@@ -418,16 +423,16 @@ export default function ReportsScreen() {
   const handlePrint = async () => {
     try {
       await Print.printAsync({ html: buildHTML() });
-      notify("Ripoti imepelekwa kwa printa!");
-    } catch { Alert.alert("Kosa", "Imeshindwa kuprint."); }
+      notify(t.reports.printed);
+    } catch { Alert.alert(t.common.error, t.reports.printFailed); }
   };
 
   const handleShare = async () => {
     try {
       const { uri } = await Print.printToFileAsync({ html: buildHTML() });
-      await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: "Shiriki Ripoti" });
-      notify("Ripoti imeshirikiwa!");
-    } catch { Alert.alert("Kosa", "Imeshindwa kushare."); }
+      await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: t.reports.shareDialogTitle });
+      notify(t.reports.shared);
+    } catch { Alert.alert(t.common.error, t.reports.shareFailed); }
   };
 
   const handleTitleSave = async () => {
@@ -437,7 +442,7 @@ export default function ReportsScreen() {
       const prev = saved ? JSON.parse(saved) : {};
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, reportTitle }));
     } catch {}
-    notify(`Kichwa cha habari kimewekwa: "${reportTitle}"`);
+    notify(t.reports.titleSet(reportTitle));
   };
 
   return (
@@ -447,38 +452,38 @@ export default function ReportsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); generateReport(); }} />}
       >
         <Card style={styles.filterCard}>
-          <Text style={styles.sectionTitle}>⚙️ Chagua Aina ya Ripoti</Text>
+          <Text style={styles.sectionTitle}>{t.reports.chooseType}</Text>
           <View style={styles.typeRow}>
-            {(["jimbo", "mtaa", "kanisa"] as ReportType[]).map((t) => (
-              <TouchableOpacity key={t} style={[styles.typeBtn, reportType === t && styles.typeBtnActive]} onPress={() => { setReportType(t); setGenerated(false); }}>
-                <Text style={[styles.typeBtnText, reportType === t && styles.typeBtnTextActive]}>
-                  {t === "jimbo" ? "Jimbo" : t === "mtaa" ? "Mtaa" : "Kanisa"}
+            {(["jimbo", "mtaa", "kanisa"] as ReportType[]).map((type) => (
+              <TouchableOpacity key={type} style={[styles.typeBtn, reportType === type && styles.typeBtnActive]} onPress={() => { setReportType(type); setGenerated(false); }}>
+                <Text style={[styles.typeBtnText, reportType === type && styles.typeBtnTextActive]}>
+                  {type === "jimbo" ? t.reports.typeJimbo : type === "mtaa" ? t.reports.typeMtaa : t.reports.typeChurch}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
           {reportType === "jimbo" && (
-            <SelectPicker label="Chagua Jimbo" options={jimboList.map((j) => ({ label: j.name, value: j.id.toString() }))} value={selectedJimbo} onChange={setSelectedJimbo} emptyText="Hakuna Jimbo" />
+            <SelectPicker label={t.reports.chooseJimbo} options={jimboList.map((j) => ({ label: j.name, value: j.id.toString() }))} value={selectedJimbo} onChange={setSelectedJimbo} emptyText={t.reports.noJimbo} />
           )}
           {reportType === "mtaa" && (
             <>
-              <SelectPicker label="Chagua Jimbo" options={jimboList.map((j) => ({ label: j.name, value: j.id.toString() }))} value={selectedJimbo} onChange={(v) => { setSelectedJimbo(v); setSelectedMtaa(""); }} emptyText="Hakuna Jimbo" />
-              <SelectPicker label="Chagua Mtaa" options={filteredMtaa.map((m) => ({ label: m.name, value: m.id.toString() }))} value={selectedMtaa} onChange={setSelectedMtaa} emptyText="Hakuna Mtaa" />
+              <SelectPicker label={t.reports.chooseJimbo} options={jimboList.map((j) => ({ label: j.name, value: j.id.toString() }))} value={selectedJimbo} onChange={(v) => { setSelectedJimbo(v); setSelectedMtaa(""); }} emptyText={t.reports.noJimbo} />
+              <SelectPicker label={t.reports.chooseMtaa} options={filteredMtaa.map((m) => ({ label: m.name, value: m.id.toString() }))} value={selectedMtaa} onChange={setSelectedMtaa} emptyText={t.reports.noMtaa} />
             </>
           )}
           {reportType === "kanisa" && (
             <>
-              <SelectPicker label="Chagua Jimbo" options={jimboList.map((j) => ({ label: j.name, value: j.id.toString() }))} value={selectedJimbo} onChange={(v) => { setSelectedJimbo(v); setSelectedMtaa(""); setSelectedChurch(""); }} emptyText="Hakuna Jimbo" />
-              <SelectPicker label="Chagua Mtaa" options={filteredMtaa.map((m) => ({ label: m.name, value: m.id.toString() }))} value={selectedMtaa} onChange={(v) => { setSelectedMtaa(v); setSelectedChurch(""); }} emptyText="Hakuna Mtaa" />
-              <SelectPicker label="Chagua Kanisa" options={filteredChurches.map((c) => ({ label: c.name, value: c.id.toString() }))} value={selectedChurch} onChange={setSelectedChurch} emptyText="Hakuna Kanisa" />
+              <SelectPicker label={t.reports.chooseJimbo} options={jimboList.map((j) => ({ label: j.name, value: j.id.toString() }))} value={selectedJimbo} onChange={(v) => { setSelectedJimbo(v); setSelectedMtaa(""); setSelectedChurch(""); }} emptyText={t.reports.noJimbo} />
+              <SelectPicker label={t.reports.chooseMtaa} options={filteredMtaa.map((m) => ({ label: m.name, value: m.id.toString() }))} value={selectedMtaa} onChange={(v) => { setSelectedMtaa(v); setSelectedChurch(""); }} emptyText={t.reports.noMtaa} />
+              <SelectPicker label={t.reports.chooseChurch} options={filteredChurches.map((c) => ({ label: c.name, value: c.id.toString() }))} value={selectedChurch} onChange={setSelectedChurch} emptyText={t.reports.noChurch} />
             </>
           )}
 
-          <SelectPicker label="Mwaka" options={YEAR_OPTIONS} value={year} onChange={setYear} />
-          <SelectPicker label="Mwezi (au Mwaka Mzima)" options={MONTH_OPTIONS} value={month} onChange={setMonth} />
+          <SelectPicker label={t.reports.yearLabel} options={YEAR_OPTIONS} value={year} onChange={setYear} />
+          <SelectPicker label={t.reports.monthLabel} options={monthChoices} value={month} onChange={setMonth} />
 
-          <Button title={loading ? "Inapakia..." : "🔍 Tengeneza Ripoti"} onPress={generateReport} variant="primary" style={styles.genBtn} />
+          <Button title={loading ? t.common.loading : t.reports.generate} onPress={generateReport} variant="primary" style={styles.genBtn} />
         </Card>
 
         {generated && (
@@ -487,12 +492,12 @@ export default function ReportsScreen() {
             <Card style={styles.summaryCard}>
               <Text style={styles.sectionTitle}>📊 {getLabel()} — {periodLabel}</Text>
 
-              <Text style={styles.subHeading}>💰 Matoleo</Text>
+              <Text style={styles.subHeading}>{t.reports.offeringsHeading}</Text>
               <View style={styles.summaryGrid}>
                 {[
-                  { label: "Jumla", value: `TSh\n${formatMoney(offTotal)}`, icon: "cash-multiple", color: "#1a237e" },
-                  { label: "Kanisa", value: `TSh\n${formatMoney(churchGrandTotal)}`, icon: "bank", color: "#43a047" },
-                  { label: "Jimbo", value: `TSh\n${formatMoney(fieldGrandTotal)}`, icon: "arrow-up-circle", color: "#c62828" },
+                  { label: t.reports.total, value: `TSh\n${formatMoney(offTotal)}`, icon: "cash-multiple", color: "#1a237e" },
+                  { label: t.reports.church, value: `TSh\n${formatMoney(churchGrandTotal)}`, icon: "bank", color: "#43a047" },
+                  { label: t.reports.jimbo, value: `TSh\n${formatMoney(fieldGrandTotal)}`, icon: "arrow-up-circle", color: "#c62828" },
                 ].map((item) => (
                   <View key={item.label} style={[styles.summaryBox, { borderTopWidth: 3, borderTopColor: item.color }]}>
                     <Icon name={item.icon} size={16} color={item.color} />
@@ -502,13 +507,13 @@ export default function ReportsScreen() {
                 ))}
               </View>
 
-              <Text style={[styles.subHeading, { marginTop: 10 }]}>🕊️ Uinjilisti</Text>
+              <Text style={[styles.subHeading, { marginTop: 10 }]}>{t.reports.evangelismHeading}</Text>
               <View style={styles.summaryGrid}>
                 {[
-                  { label: "Batizwa", value: evTotals.baptized, icon: "water", color: "#1e88e5" },
-                  { label: "Ongolewa", value: evTotals.converted, icon: "heart", color: "#e53935" },
-                  { label: "Tembelewa", value: evTotals.visited, icon: "walk", color: "#43a047" },
-                  { label: "Saidika", value: evTotals.supported, icon: "hand-heart", color: "#fb8c00" },
+                  { label: t.reports.baptizedShort, value: evTotals.baptized, icon: "water", color: "#1e88e5" },
+                  { label: t.reports.reachedShort, value: evTotals.converted, icon: "heart", color: "#e53935" },
+                  { label: t.reports.visitedShort, value: evTotals.visited, icon: "walk", color: "#43a047" },
+                  { label: t.reports.supportedShort, value: evTotals.supported, icon: "hand-heart", color: "#fb8c00" },
                 ].map((item) => (
                   <View key={item.label} style={[styles.summaryBox, { borderTopWidth: 3, borderTopColor: item.color }]}>
                     <Icon name={item.icon} size={16} color={item.color} />
@@ -521,17 +526,17 @@ export default function ReportsScreen() {
 
             {/* ── SEHEMU I: MATOLEO kwa aina ── */}
             <Card style={styles.tableCard}>
-              <Text style={styles.sectionTitle}>SEHEMU I: MATOLEO</Text>
-              <Text style={styles.sectionSub}>Mchanganuo kwa aina — Sehemu ya Kanisa na inayoelekea Jimboni</Text>
+              <Text style={styles.sectionTitle}>{t.reports.section1}</Text>
+              <Text style={styles.sectionSub}>{t.reports.section1Sub}</Text>
               {offerings.length === 0 ? (
-                <Text style={styles.emptyRow}>Hakuna rekodi za matoleo kwa kipindi hiki</Text>
+                <Text style={styles.emptyRow}>{t.reports.noOffRecords}</Text>
               ) : (
                 (() => {
                   const byType: Record<number, { name: string; rows: typeof offerings; total: number; church: number; field: number }> = {};
                   offerings.forEach((o) => {
                     if (!byType[o.offering_type]) {
-                      const ot = offeringTypes.find((t) => t.id === o.offering_type);
-                      byType[o.offering_type] = { name: ot?.name || `Aina #${o.offering_type}`, rows: [], total: 0, church: 0, field: 0 };
+                      const ot = offeringTypes.find((type) => type.id === o.offering_type);
+                      byType[o.offering_type] = { name: ot?.name || t.reports.typeFallback(o.offering_type), rows: [], total: 0, church: 0, field: 0 };
                     }
                     byType[o.offering_type].rows.push(o);
                     byType[o.offering_type].total += parseFloat(o.amount || "0");
@@ -545,20 +550,20 @@ export default function ReportsScreen() {
                         <Text style={styles.typeHeaderText}>{grp.name.toUpperCase()}</Text>
                       </View>
                       <View style={styles.tableHeader}>
-                        {["Kipindi", "Jumla", "Kanisa", "Jimbo"].map((h) => (
+                        {[t.reports.period, t.reports.total, t.reports.church, t.reports.jimbo].map((h) => (
                           <Text key={h} style={styles.th}>{h}</Text>
                         ))}
                       </View>
                       {grp.rows.map((o) => (
                         <View key={o.id} style={styles.tableRow}>
-                          <Text style={styles.td}>{MONTHS[o.month]} {o.year}</Text>
+                          <Text style={styles.td}>{monthName(o.month)} {o.year}</Text>
                           <Text style={styles.td}>{formatMoney(parseFloat(o.amount))}</Text>
                           <Text style={styles.td}>{formatMoney(parseFloat(o.church_share || "0"))}</Text>
                           <Text style={styles.td}>{formatMoney(parseFloat(o.field_share || "0"))}</Text>
                         </View>
                       ))}
                       <View style={[styles.tableRow, styles.subTotalRow]}>
-                        <Text style={[styles.td, styles.totalLabel]}>Jumla</Text>
+                        <Text style={[styles.td, styles.totalLabel]}>{t.reports.total}</Text>
                         <Text style={[styles.td, styles.totalVal]}>{formatMoney(grp.total)}</Text>
                         <Text style={[styles.td, styles.totalVal]}>{formatMoney(grp.church)}</Text>
                         <Text style={[styles.td, styles.totalVal]}>{formatMoney(grp.field)}</Text>
@@ -569,7 +574,7 @@ export default function ReportsScreen() {
               )}
               {offerings.length > 0 && (
                 <View style={[styles.tableRow, styles.grandTotalRow]}>
-                  <Text style={[styles.td, styles.grandTotalLabel]}>JUMLA KUU</Text>
+                  <Text style={[styles.td, styles.grandTotalLabel]}>{t.reports.grandTotal}</Text>
                   <Text style={[styles.td, styles.grandTotalVal]}>TSh {formatMoney(offTotal)}</Text>
                   <Text style={[styles.td, styles.grandTotalVal]}>TSh {formatMoney(churchGrandTotal)}</Text>
                   <Text style={[styles.td, styles.grandTotalVal]}>TSh {formatMoney(fieldGrandTotal)}</Text>
@@ -579,19 +584,19 @@ export default function ReportsScreen() {
 
             {/* ── SEHEMU II: UINJILISTI ── */}
             <Card style={styles.tableCard}>
-              <Text style={styles.sectionTitle}>🕊️ SEHEMU II: UINJILISTI</Text>
-              <Text style={styles.sectionSub}>Rekodi za shughuli za kiroho na ufuatiliaji</Text>
+              <Text style={styles.sectionTitle}>{t.reports.section2}</Text>
+              <Text style={styles.sectionSub}>{t.reports.section2Sub}</Text>
               <View style={styles.tableHeader}>
-                {["Kipindi", "Batizwa", "Ongolewa", "Tembelewa", "Saidika"].map((h) => (
+                {[t.reports.period, t.reports.baptizedShort, t.reports.reachedShort, t.reports.visitedShort, t.reports.supportedShort].map((h) => (
                   <Text key={h} style={styles.th}>{h}</Text>
                 ))}
               </View>
               {evangelism.length === 0 ? (
-                <Text style={styles.emptyRow}>Hakuna rekodi za uinjilisti kwa kipindi hiki</Text>
+                <Text style={styles.emptyRow}>{t.reports.noEvRecords}</Text>
               ) : (
                 evangelism.map((e) => (
                   <View key={e.id} style={styles.tableRow}>
-                    <Text style={styles.td}>{MONTHS[e.month]} {e.year}</Text>
+                    <Text style={styles.td}>{monthName(e.month)} {e.year}</Text>
                     <Text style={styles.td}>{e.baptized}</Text>
                     <Text style={styles.td}>{e.converted}</Text>
                     <Text style={styles.td}>{e.visited}</Text>
@@ -601,7 +606,7 @@ export default function ReportsScreen() {
               )}
               {evangelism.length > 0 && (
                 <View style={[styles.tableRow, styles.grandTotalRow]}>
-                  <Text style={[styles.td, styles.grandTotalLabel]}>JUMLA KUU</Text>
+                  <Text style={[styles.td, styles.grandTotalLabel]}>{t.reports.grandTotal}</Text>
                   <Text style={[styles.td, styles.grandTotalVal]}>{evTotals.baptized}</Text>
                   <Text style={[styles.td, styles.grandTotalVal]}>{evTotals.converted}</Text>
                   <Text style={[styles.td, styles.grandTotalVal]}>{evTotals.visited}</Text>
@@ -612,19 +617,19 @@ export default function ReportsScreen() {
 
             {/* ── Shiriki / Print ── */}
             <Card style={styles.actionCard}>
-              <Text style={styles.sectionTitle}>📤 Shiriki / Chapa Ripoti</Text>
+              <Text style={styles.sectionTitle}>{t.reports.shareHeading}</Text>
               <TouchableOpacity style={styles.titleRow} onPress={() => setTitleModal(true)}>
                 <Icon name="pencil" size={16} color={colors.accent} />
-                <Text style={styles.titleText}>{reportTitle || "Bonyeza kuweka kichwa cha habari..."}</Text>
+                <Text style={styles.titleText}>{reportTitle || t.reports.tapToSetTitle}</Text>
               </TouchableOpacity>
               <View style={styles.actionRow}>
                 <TouchableOpacity style={[styles.actionBtn, { backgroundColor: "#1e88e5" }]} onPress={handleShare}>
                   <Icon name="share-variant" size={20} color="#fff" />
-                  <Text style={styles.actionBtnText}>Shiriki PDF</Text>
+                  <Text style={styles.actionBtnText}>{t.reports.sharePdf}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.actionBtn, { backgroundColor: "#43a047" }]} onPress={handlePrint}>
                   <Icon name="printer" size={20} color="#fff" />
-                  <Text style={styles.actionBtnText}>Print</Text>
+                  <Text style={styles.actionBtnText}>{t.reports.print}</Text>
                 </TouchableOpacity>
               </View>
             </Card>
@@ -635,18 +640,18 @@ export default function ReportsScreen() {
       <Modal visible={titleModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Kichwa cha Habari</Text>
+            <Text style={styles.modalTitle}>{t.reports.titleModal}</Text>
             <TextInput
               style={styles.titleInput}
               value={reportTitle}
               onChangeText={setReportTitle}
-              placeholder={`Ripoti ya ${getLabel()} - ${periodLabel}`}
+              placeholder={t.reports.titlePlaceholder(getLabel(), periodLabel)}
               placeholderTextColor={colors.textMuted}
               multiline
             />
             <View style={styles.modalBtns}>
-              <Button title="Ghairi" onPress={() => setTitleModal(false)} variant="outline" style={styles.halfBtn} />
-              <Button title="Hifadhi" onPress={handleTitleSave} variant="primary" style={styles.halfBtn} />
+              <Button title={t.common.cancel} onPress={() => setTitleModal(false)} variant="outline" style={styles.halfBtn} />
+              <Button title={t.common.save} onPress={handleTitleSave} variant="primary" style={styles.halfBtn} />
             </View>
           </View>
         </View>

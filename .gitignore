@@ -1,41 +1,40 @@
 # Dependencies
-frontend/node_modules
-backend/venv
-backend/env
-backend/.env
+node_modules/
+backend/.venv/
+backend/venv/
+
+# Siri / mazingira
+.env
+.env.local
+!.env.example
 
 # Build outputs
-frontend/dist
-frontend/build
-backend/staticfiles
-backend/media
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+*.tsbuildinfo
 
-# Databases
-backend/db.sqlite3
-backend/*.sqlite3
+# Databases za maendeleo (MySQL ndiyo ya production)
+*.db
+*.sqlite3
+
+# APK zinazopakuliwa (zinawekwa wakati wa deploy, si kwenye git)
+frontend/public/downloads/*.apk
 
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
+.pytest_cache/
 *.egg-info/
-dist/
-build/
 
-# IDE
+# IDE / OS / Logs
 .vscode/
 .idea/
 *.swp
-
-# Logs
-*.log
-npm-debug.log*
-
-# OS
 .DS_Store
 Thumbs.db
+*.log
+npm-debug.log*
 
 # Mobile native (inazalishwa na `expo prebuild`)
 mobile/android

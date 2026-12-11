@@ -1,14 +1,18 @@
-Django>=4.2,<5.0
-djangorestframework>=3.14.0
-django-cors-headers>=4.3.1
-djangorestframework-simplejwt>=5.3.1
-dj-database-url>=2.1.0
-celery>=5.3.4
-redis>=5.0.1
-psycopg2-binary>=2.9.9
-Pillow>=10.1.0
-reportlab>=4.0.7
-python-dotenv>=1.0.0
-whitenoise>=6.6.0
-gunicorn>=21.2.0
-waitress>=3.0.0
+# Web framework
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+
+# Database (MySQL kupitia PyMySQL; SQLite inatumika kwenye tests)
+sqlalchemy>=2.0,<3.0
+pymysql>=1.1
+cryptography>=42   # inahitajika na PyMySQL kwa MySQL 8 (caching_sha2_password)
+alembic>=1.13
+
+# Mipangilio, usalama
+pydantic-settings>=2.3
+pyjwt>=2.8
+bcrypt>=4.1
+
+# Tests
+pytest>=8.0
+httpx>=0.27

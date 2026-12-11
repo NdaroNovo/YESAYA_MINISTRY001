@@ -1,0 +1,52 @@
+# Mfumo mzima kwa amri moja:  docker compose up --build
+# Web: http://localhost:3000   API docs: http://localhost:3000/api/docs
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: yesaya
+      MYSQL_USER: yesaya
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-yesaya_dev_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_password}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: mysql+pymysql://yesaya:${MYSQL_PASSWORD:-yesaya_dev_password}@mysql:3306/yesaya?charset=utf8mb4
+      SECRET_KEY: ${SECRET_KEY:-dev-only-secret-key-do-not-use-in-production}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      LATEST_APP_VERSION: ${LATEST_APP_VERSION:-1.2.0}
+      APK_DOWNLOAD_URL: ${APK_DOWNLOAD_URL:-http://localhost:3000/download}
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-8}
+      PASSWORD_REQUIRE_COMPLEXITY: ${PASSWORD_REQUIRE_COMPLEXITY:-true}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_PROXY_TARGET: http://backend:8000
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    # Weka APK hapa: ./frontend/public/downloads/yesaya-ministry.apk
+    volumes:
+      - ./frontend/public/downloads:/app/public/downloads:ro
+
+volumes:
+  mysql_data:

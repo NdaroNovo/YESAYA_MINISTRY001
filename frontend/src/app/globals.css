@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 33% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --muted: 210 30% 96%;
+    --muted-foreground: 215 14% 45%;
+    --border: 214 28% 90%;
+    --input: 214 24% 84%;
+    --ring: 222 47% 25%;
+    --radius: 0.5rem;
+  }
+
+  /* Skrini kubwa: maandishi madogo kidogo ili jedwali libebe data nyingi bila kuonekana kizito.
+     Simu zinabaki 16px (iOS haizoom kwenye fomu). */
+  @media (min-width: 768px) {
+    html {
+      font-size: 14px;
+    }
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Namba zenye upana sawa kwenye jedwali na takwimu */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html {
+    font-size: 12px;
+  }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

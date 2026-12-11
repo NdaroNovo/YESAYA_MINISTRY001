@@ -16,9 +16,10 @@
 | HTTP Client | TypeScript | **Axios** | Kuwasiliana na backend API |
 | Secure Storage | TypeScript | **Expo Secure Store** | Kuhifadhi JWT token kwa usalama |
 | Location | TypeScript | **Expo Location** | Kukusanya GPS location kwa login na records |
-| Backend API | **Python** | **Django + Django REST Framework** | Kutoa API endpoints na kudhibiti data |
-| Database | **SQL** | **PostgreSQL** (production) / SQLite (dev) | Kuhifadhi data zote za mfumo |
-| Authentication | **JSON / JWT** | **djangorestframework-simplejwt** | Kuhakikisha mtumiaji ni sahihi |
+| Web System | **TypeScript** | **Next.js 15 (App Router) + React 19 + Tailwind CSS** | Mfumo wa web na ukurasa wa kupakua app |
+| Backend API | **Python** | **FastAPI + SQLAlchemy 2 + Alembic** | Kutoa API endpoints na kudhibiti data |
+| Database | **SQL** | **MySQL 8** (production) / SQLite (dev & tests) | Kuhifadhi data zote za mfumo |
+| Authentication | **JSON / JWT** | **PyJWT + bcrypt** | Access/refresh tokens (refresh inazungushwa na kufutwa ikitumika) |
 
 ## 3. Authentication Flow (Mfuatano wa Kuingia)
 
@@ -83,7 +84,7 @@ Dashboard → Tab "Mitaa" → Chagua Mtaa → Orodha ya makanisa ya mtaa huo
     ↓
 [Bonyeza "Ongeza Kanisa"] → [Jaza fomu] → [Hifadhi]
     ↓
-[Backend inahifadhi katika PostgreSQL] → [Orodha inasasishwa]
+[Backend inahifadhi katika MySQL] → [Orodha inasasishwa]
 ```
 
 **Inachofanya:**
@@ -193,125 +194,64 @@ App inaficha vitufe vya kuongeza/kuhariri/kufuta kwa mtumiaji asiye na ruhusa:
 | Makanisa (na idadi ya wanachama) | Mtaa Leader (mtaa wake tu) |
 | Uinjilisti / Matoleo | Church Leader (kanisa lake tu) |
 
-## 8. Database (PostgreSQL)
+## 8. Database (MySQL)
 
-Tabo muhimu:
+Muundo wa database unasimamiwa na **Alembic** (`backend/migrations/`). Tabo:
 
 | Table | Kuhifadhi |
 |-------|-----------|
-| `ym_user` | Watumiaji na roles zao |
-| `ym_jimbo` | Taarifa za Jimbo |
-| `ym_mtaa` | Mitaa iliyo chini ya Jimbo |
-| `ym_church` | Makanisa iliyo chini ya Mtaa |
-| `ym_evangelism_record` | Taarifa za uinjilisti kila mwezi |
-| `ym_offering` | Matoleo na mgawanyo wao |
-| `ym_offering_type` | Aina za matoleo na asilimia za mgawanyo |
-| `ym_audit_log` | Historia ya vitendo vya watumiaji |
+| `users` | Watumiaji, roles zao na mtaa/kanisa walilopangiwa |
+| `jimbos` | Taarifa za Jimbo |
+| `mitaa` | Mitaa iliyo chini ya Jimbo |
+| `churches` | Makanisa yaliyo chini ya Mtaa |
+| `evangelism_records` | Taarifa za uinjilisti kila mwezi (moja kwa kanisa kwa mwezi) |
+| `offering_types` | Aina za matoleo na asilimia za mgawanyo |
+| `offerings` | Matoleo na mgawanyo wao (Kanisa / Jimbo) |
+| `audit_logs` | Historia ya vitendo vya watumiaji |
+| `revoked_tokens` | Refresh tokens zilizokwisha tumika / kufutwa |
 
-## 9. Maelekezo ya Kuhifadhi kwenye Server za Test (Render)
+## 9. Hosting
 
-> **Mwongozo wa hatua kwa hatua wa hosting na kufungua app kwenye simu** upo katika faili `docs/HOSTING.md`. Ukurasa huu una muhtasari.
+Mwongozo kamili upo kwenye [`docs/HOSTING.md`](HOSTING.md) (Docker Compose au Render + MySQL ya nje).
+Kwa ufupi:
 
-### Hatua 1: Jiandae
+1. Tengeneza database ya MySQL (utf8mb4) na weka `DATABASE_URL`.
+2. Backend: `alembic upgrade head` → `python -m app.cli seed-defaults` (aina za matoleo + Super Admin wa kwanza kutoka `INITIAL_ADMIN_*`) → `uvicorn app.main:app`.
+3. Web: weka `API_PROXY_TARGET` (anwani ya backend) → `npm run build` → `npm start`.
+4. App ya simu: weka `API_URL` kuwa `https://<web-yako>/api` (au badilisha ndani ya app: **Login → Server**).
+5. Weka APK kwenye `frontend/public/downloads/yesaya-ministry.apk` (au weka `NEXT_PUBLIC_APK_URL`)
+   ili watu waipakue kupitia ukurasa wa `/download`.
 
-1. Sajili akaunti kwenye [render.com](https://render.com).
-2. Weka code yako kwenye GitHub au GitLab.
+### Kujenga APK
 
-### Hatua 2: Deploy Backend kwa Render
+```bash
+cd mobile
+eas build -p android --profile preview          # kwa EAS (cloud)
+# au ndani ya kompyuta (Node 20, JDK 17, Android SDK 34):
+npx expo prebuild -p android --clean
+cd android && ./gradlew assembleRelease
+# APK: mobile/android/app/build/outputs/apk/release/app-release.apk
+```
 
-1. Ingia kwenye Render Dashboard → **Blueprints** → **New Blueprint Instance**.
-2. Chagua repo yenye `YESAYA MINISTRY`.
-3. Render itasoma `backend/render.yaml` na kuanzisha:
-   - **Web Service:** `yesaya-ministry-api`
-   - **Database:** `yesaya-ministry-db` (PostgreSQL)
-4. Env vars zitaanzishwa kiotomatiki:
-   - `DATABASE_URL` (kutoka PostgreSQL)
-   - `SECRET_KEY` (kutokana na Render)
-   - `DEBUG=False`
-   - `ALLOWED_HOSTS=yesaya-ministry-api.onrender.com,*`
-   - `CORS_ALLOW_ALL_ORIGINS=True`
-5. Build script `backend/build.sh` itafanya:
-   - `pip install -r requirements.txt`
-   - `python manage.py collectstatic --no-input`
-   - `python manage.py migrate`
-   - `python manage.py seed_defaults`
-6. Baada ya deploy, API itapatikana:
-   - `https://yesaya-ministry-api.onrender.com/api/`
-   - Health check: `https://yesaya-ministry-api.onrender.com/api/health/`
+## 10. Demo (data ya kujaribu)
 
-### Hatua 3: Unda Superuser
+```bash
+cd backend
+python -m app.cli seed-demo            # --reset kuanza upya, --months 12 kubadilisha idadi ya miezi
+```
 
-1. Kwenda kwenye Render Dashboard → Web Service → Shell.
-2. Andika:
-   ```bash
-   python manage.py createsuperuser
-   ```
-3. Jaza username, email, na password.
-
-### Hatua 4: Unganisha Mobile App na Backend
-
-1. Fungua `mobile/src/utils/env.ts`.
-2. Badilisha `API_URL` kuwa:
-   ```ts
-   const API_URL = "https://yesaya-ministry-api.onrender.com/api";
-   ```
-3. Fungua app upya.
-
-> Bila kujenga APK upya, server inaweza pia kubadilishwa ndani ya app: **Login → Server**.
-
-### Hatua 5: Unda APK ya Test
-
-1. Sakinisha EAS CLI:
-   ```bash
-   npm install -g eas-cli
-   ```
-2. Ingia kwenye mobile directory:
-   ```bash
-   cd mobile
-   ```
-3. Build APK:
-   ```bash
-   eas build -p android --profile preview
-   ```
-4. Pakua APK kutoka EAS dashboard ukiweka kwenye simu ya Android.
-
-## 10. Demo (SQLite) na APK ya Kujaribu
-
-Kwa ajili ya demo kuna database tofauti `backend/demo.sqlite3` (haiguswi `db.sqlite3`).
-Inajazwa na `python manage.py seed_demo` ikiwa na:
-
-- Jimbo 1 (`Jimbo la Mashariki (Demo)`), Mitaa 3, Makanisa 8
-- Taarifa za uinjilisti na matoleo za miezi 12 iliyopita (mgawanyo wa Kanisa/Jimbo unahesabiwa kama kawaida)
-- Mtumiaji mmoja kwa kila role, nenosiri `Demo@2026`:
+Inajaza Jimbo 1 (`Jimbo la Mashariki (Demo)`), Mitaa 3, Makanisa 8, taarifa za miezi iliyopita,
+na mtumiaji mmoja kwa kila role (nenosiri `Demo@2026`):
 
 | Username | Role | Anaona |
 |----------|------|--------|
 | `demo_admin` | Super Admin | Kila kitu |
 | `demo_jimbo` | Jimbo Admin | Jimbo zima |
-| `demo_mtaa` | Mtaa Leader | Mtaa wa Kinondoni (makanisa 3) |
-| `demo_kanisa` | Church Leader | Kanisa la Mwenge tu |
+| `demo_mtaa` | Mtaa Leader | Mtaa mmoja (makanisa yake) |
+| `demo_kanisa` | Church Leader | Kanisa lake tu |
 | `demo_viewer` | Viewer | Kila kitu (kusoma tu) |
 
-### Kuwasha server ya demo (Windows)
-
-```powershell
-cd backend
-powershell -ExecutionPolicy Bypass -File .un_demo.ps1          # -Reset kuanza upya na data safi
-```
-
-Script inaonyesha IP ya kompyuta. Kwenye APK: **Login → Server → weka `IP:8010` → Jaribu Muunganiko → Hifadhi**,
-kisha gusa akaunti ya demo. Simu na kompyuta ziwe kwenye WiFi moja. Kurudi server rasmi: **Server → Rudi Server Rasmi**.
-
-### Kujenga APK ndani ya kompyuta (bila EAS)
-
-Inahitaji Node 20, JDK 17 na Android SDK (platform 34, build-tools 34, NDK 26.1):
-
-```bash
-cd mobile
-npx expo prebuild -p android --clean
-cd android && ./gradlew assembleRelease
-# APK: mobile/android/app/build/outputs/apk/release/app-release.apk
-```
+> Usijaze data ya demo kwenye database ya production.
 
 ## 11. Maelezo ya Ufundi
 
@@ -371,3 +311,6 @@ mobile/
 | `/api/evangelism/` | GET/POST/PATCH/DELETE | Uinjilisti |
 | `/api/offerings/` | GET/POST/PATCH/DELETE | Matoleo |
 | `/api/offering-types/` | GET/POST/PATCH/DELETE | Aina za matoleo |
+| `/api/audit-logs/` | GET | Kumbukumbu za mfumo (Jimbo Admin+) |
+
+Nyaraka kamili za API (Swagger): `/api/docs`.

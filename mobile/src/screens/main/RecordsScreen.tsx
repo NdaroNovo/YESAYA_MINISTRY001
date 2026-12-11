@@ -17,12 +17,14 @@ import { useAuthStore } from "../../store/authStore";
 import { useLocation } from "../../hooks/useLocation";
 import { colors } from "../../theme/colors";
 import { typography } from "../../theme/typography";
-import { MONTHS, formatMoney, roleAtLeast, apiErrorMessage } from "../../utils/helpers";
+import { monthName, formatMoney, roleAtLeast, apiErrorMessage, defaultChurchId } from "../../utils/helpers";
+import { useI18n } from "../../i18n";
 import type { EvangelismRecord, Offering, Church, OfferingType } from "../../types";
 
 type TabType = "evangelism" | "offerings";
 
 export default function RecordsScreen() {
+  const { t } = useI18n();
   const [tab, setTab] = useState<TabType>("evangelism");
   const [evangelism, setEvangelism] = useState<EvangelismRecord[]>([]);
   const [offerings, setOfferings] = useState<Offering[]>([]);
@@ -50,7 +52,7 @@ export default function RecordsScreen() {
       setChurches(cRes.data);
       setOfferingTypes(otRes.data);
     } catch (err) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kupakia taarifa."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.common.loadDataFailed));
     } finally {
       setLoading(false);
     }
@@ -61,7 +63,7 @@ export default function RecordsScreen() {
   }, []);
 
   const openAdd = () => {
-    const churchId = churches[0]?.id.toString() || "";
+    const churchId = defaultChurchId(user, churches); // kanisa moja tu? lichague moja kwa moja
     const now = new Date();
     setEvForm({ church: churchId, month: (now.getMonth() + 1).toString(), year: now.getFullYear().toString(), baptized: "", converted: "", visited: "", supported: "", comments: "" });
     setOffForm({ church: churchId, offering_type: offeringTypes[0]?.id.toString() || "", amount: "", month: (now.getMonth() + 1).toString(), year: now.getFullYear().toString(), notes: "" });
@@ -72,7 +74,7 @@ export default function RecordsScreen() {
     const m = parseInt(month, 10);
     const y = parseInt(year, 10);
     if (!(m >= 1 && m <= 12) || !(y >= 2000 && y <= 2100)) {
-      Alert.alert("Tafadhali", "Weka mwezi sahihi (1-12) na mwaka sahihi.");
+      Alert.alert(t.common.please, t.records.invalidPeriod);
       return false;
     }
     return true;
@@ -80,7 +82,7 @@ export default function RecordsScreen() {
 
   const saveEvangelism = async () => {
     if (!evForm.church) {
-      Alert.alert("Tafadhali", "Chagua kanisa.");
+      Alert.alert(t.common.please, t.records.chooseChurch);
       return;
     }
     if (!validPeriod(evForm.month, evForm.year)) return;
@@ -100,15 +102,15 @@ export default function RecordsScreen() {
       await evangelismApi.create(payload);
       setModalVisible(false);
       load();
-      Alert.alert("✅ Imefanikiwa", "Taarifa ya uinjilisti imehifadhiwa.");
+      Alert.alert(t.common.successCheck, t.records.evSaved);
     } catch (err) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kuhifadhi taarifa za uinjilisti."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.records.evSaveFailed));
     }
   };
 
   const saveOffering = async () => {
     if (!offForm.church || !offForm.offering_type || !(parseFloat(offForm.amount) > 0)) {
-      Alert.alert("Tafadhali", "Chagua kanisa, aina ya toleo na weka kiasi zaidi ya sifuri.");
+      Alert.alert(t.common.please, t.records.offeringRequired);
       return;
     }
     if (!validPeriod(offForm.month, offForm.year)) return;
@@ -126,49 +128,49 @@ export default function RecordsScreen() {
       await offeringApi.create(payload);
       setModalVisible(false);
       load();
-      Alert.alert("✅ Imefanikiwa", "Toleo limehifadhiwa.");
+      Alert.alert(t.common.successCheck, t.records.offSaved);
     } catch (err) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kuhifadhi taarifa za matoleo."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.records.offSaveFailed));
     }
   };
 
-  const churchName = (id: number) => churches.find((c) => c.id === id)?.name || `Kanisa #${id}`;
+  const churchName = (id: number) => churches.find((c) => c.id === id)?.name || t.records.churchFallback(id);
 
   const renderEv = ({ item }: { item: EvangelismRecord }) => (
     <Card style={styles.itemCard}>
       <Text style={styles.itemTitle}>{item.church_name || churchName(item.church)}</Text>
-      <Text style={styles.itemPeriod}>{MONTHS[item.month]} {item.year}</Text>
-      <Text style={styles.itemMeta}>Waliobatizwa: {item.baptized} | Waliokombolewa: {item.converted}</Text>
-      <Text style={styles.itemMeta}>Waliotembelewa: {item.visited} | Waliosaidika: {item.supported}</Text>
+      <Text style={styles.itemPeriod}>{monthName(item.month)} {item.year}</Text>
+      <Text style={styles.itemMeta}>{t.fields.baptized}: {item.baptized} | {t.fields.converted}: {item.converted}</Text>
+      <Text style={styles.itemMeta}>{t.fields.visited}: {item.visited} | {t.fields.supported}: {item.supported}</Text>
     </Card>
   );
 
   const renderOff = ({ item }: { item: Offering }) => (
     <Card style={styles.itemCard}>
       <Text style={styles.itemTitle}>{item.church_name || churchName(item.church)}</Text>
-      <Text style={styles.itemPeriod}>{item.offering_type_name} · {MONTHS[item.month]} {item.year}</Text>
-      <Text style={styles.itemMeta}>Kiasi: TSh {formatMoney(item.amount)}</Text>
-      <Text style={styles.itemMeta}>Kanisa: TSh {formatMoney(item.church_share)} | Jimbo: TSh {formatMoney(item.field_share)}</Text>
+      <Text style={styles.itemPeriod}>{item.offering_type_name} · {monthName(item.month)} {item.year}</Text>
+      <Text style={styles.itemMeta}>{t.fields.amount}: TSh {formatMoney(item.amount)}</Text>
+      <Text style={styles.itemMeta}>{t.fields.church}: TSh {formatMoney(item.church_share)} | {t.fields.jimbo}: TSh {formatMoney(item.field_share)}</Text>
     </Card>
   );
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.screen}>
-        <Header title="Taarifa" subtitle="Uinjilisti na Matoleo" />
+        <Header title={t.records.title} subtitle={t.records.subtitle} />
 
         <View style={styles.tabBar}>
           <TouchableOpacity
             style={[styles.tab, tab === "evangelism" && styles.tabActive]}
             onPress={() => setTab("evangelism")}
           >
-            <Text style={[styles.tabText, tab === "evangelism" && styles.tabTextActive]}>Uinjilisti</Text>
+            <Text style={[styles.tabText, tab === "evangelism" && styles.tabTextActive]}>{t.records.tabEvangelism}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.tab, tab === "offerings" && styles.tabActive]}
             onPress={() => setTab("offerings")}
           >
-            <Text style={[styles.tabText, tab === "offerings" && styles.tabTextActive]}>Matoleo</Text>
+            <Text style={[styles.tabText, tab === "offerings" && styles.tabTextActive]}>{t.records.tabOfferings}</Text>
           </TouchableOpacity>
         </View>
 
@@ -179,7 +181,7 @@ export default function RecordsScreen() {
             renderItem={renderEv}
             refreshing={loading}
             onRefresh={load}
-            ListEmptyComponent={<EmptyState message="Hakuna taarifa za uinjilisti." />}
+            ListEmptyComponent={<EmptyState message={t.records.evEmpty} />}
             contentContainerStyle={{ paddingBottom: 100 }}
           />
         ) : (
@@ -189,7 +191,7 @@ export default function RecordsScreen() {
             renderItem={renderOff}
             refreshing={loading}
             onRefresh={load}
-            ListEmptyComponent={<EmptyState message="Hakuna taarifa za matoleo." />}
+            ListEmptyComponent={<EmptyState message={t.records.offEmpty} />}
             contentContainerStyle={{ paddingBottom: 100 }}
           />
         )}
@@ -200,10 +202,10 @@ export default function RecordsScreen() {
         <View style={styles.modalOverlay}>
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Ongeza {tab === "evangelism" ? "Uinjilisti" : "Matoleo"}</Text>
+              <Text style={styles.modalTitle}>{tab === "evangelism" ? t.records.addEvTitle : t.records.addOffTitle}</Text>
 
               <SelectPicker
-                label="Chagua Kanisa *"
+                label={t.records.chooseChurchLabel}
                 options={churches.map((c) => ({ label: c.name, value: c.id.toString() }))}
                 value={tab === "evangelism" ? evForm.church : offForm.church}
                 onChange={(v) =>
@@ -211,38 +213,38 @@ export default function RecordsScreen() {
                     ? setEvForm({ ...evForm, church: v })
                     : setOffForm({ ...offForm, church: v })
                 }
-                emptyText="Hakuna makanisa. Unda kanisa kwanza kwenye tab ya Mitaa."
+                emptyText={t.records.churchesEmpty}
               />
 
               {tab === "evangelism" ? (
                 <>
-                  <Input label="Mwezi (1-12)" value={evForm.month} onChangeText={(t) => setEvForm({ ...evForm, month: t })} keyboardType="numeric" />
-                  <Input label="Mwaka" value={evForm.year} onChangeText={(t) => setEvForm({ ...evForm, year: t })} keyboardType="numeric" />
-                  <Input label="Waliobatizwa" value={evForm.baptized} onChangeText={(t) => setEvForm({ ...evForm, baptized: t })} keyboardType="numeric" />
-                  <Input label="Waliokombolewa" value={evForm.converted} onChangeText={(t) => setEvForm({ ...evForm, converted: t })} keyboardType="numeric" />
-                  <Input label="Waliotembelewa" value={evForm.visited} onChangeText={(t) => setEvForm({ ...evForm, visited: t })} keyboardType="numeric" />
-                  <Input label="Waliosaidika" value={evForm.supported} onChangeText={(t) => setEvForm({ ...evForm, supported: t })} keyboardType="numeric" />
-                  <Input label="Maoni" value={evForm.comments} onChangeText={(t) => setEvForm({ ...evForm, comments: t })} />
+                  <Input label={t.records.monthNumberLabel} value={evForm.month} onChangeText={(text) => setEvForm({ ...evForm, month: text })} keyboardType="numeric" />
+                  <Input label={t.fields.year} value={evForm.year} onChangeText={(text) => setEvForm({ ...evForm, year: text })} keyboardType="numeric" />
+                  <Input label={t.fields.baptized} value={evForm.baptized} onChangeText={(text) => setEvForm({ ...evForm, baptized: text })} keyboardType="numeric" />
+                  <Input label={t.fields.converted} value={evForm.converted} onChangeText={(text) => setEvForm({ ...evForm, converted: text })} keyboardType="numeric" />
+                  <Input label={t.fields.visited} value={evForm.visited} onChangeText={(text) => setEvForm({ ...evForm, visited: text })} keyboardType="numeric" />
+                  <Input label={t.fields.supported} value={evForm.supported} onChangeText={(text) => setEvForm({ ...evForm, supported: text })} keyboardType="numeric" />
+                  <Input label={t.fields.comments} value={evForm.comments} onChangeText={(text) => setEvForm({ ...evForm, comments: text })} />
                 </>
               ) : (
                 <>
                   <SelectPicker
-                    label="Chagua Aina ya Toleo *"
+                    label={t.records.chooseOffType}
                     options={offeringTypes.map((ot) => ({ label: ot.name, value: ot.id.toString() }))}
                     value={offForm.offering_type}
                     onChange={(v) => setOffForm({ ...offForm, offering_type: v })}
-                    emptyText="Hakuna aina za matoleo."
+                    emptyText={t.records.offTypesEmpty}
                   />
-                  <Input label="Kiasi (TSh)" value={offForm.amount} onChangeText={(t) => setOffForm({ ...offForm, amount: t })} keyboardType="numeric" placeholder="0" />
-                  <Input label="Mwezi (1-12)" value={offForm.month} onChangeText={(t) => setOffForm({ ...offForm, month: t })} keyboardType="numeric" />
-                  <Input label="Mwaka" value={offForm.year} onChangeText={(t) => setOffForm({ ...offForm, year: t })} keyboardType="numeric" />
-                  <Input label="Maoni" value={offForm.notes} onChangeText={(t) => setOffForm({ ...offForm, notes: t })} />
+                  <Input label={t.fields.amountTsh} value={offForm.amount} onChangeText={(text) => setOffForm({ ...offForm, amount: text })} keyboardType="numeric" placeholder="0" />
+                  <Input label={t.records.monthNumberLabel} value={offForm.month} onChangeText={(text) => setOffForm({ ...offForm, month: text })} keyboardType="numeric" />
+                  <Input label={t.fields.year} value={offForm.year} onChangeText={(text) => setOffForm({ ...offForm, year: text })} keyboardType="numeric" />
+                  <Input label={t.fields.comments} value={offForm.notes} onChangeText={(text) => setOffForm({ ...offForm, notes: text })} />
                 </>
               )}
 
               <View style={styles.modalActions}>
-                <Button title="Ghairi" onPress={() => setModalVisible(false)} variant="outline" style={styles.modalBtn} />
-                <Button title="Hifadhi" onPress={tab === "evangelism" ? saveEvangelism : saveOffering} variant="primary" style={styles.modalBtn} />
+                <Button title={t.common.cancel} onPress={() => setModalVisible(false)} variant="outline" style={styles.modalBtn} />
+                <Button title={t.common.save} onPress={tab === "evangelism" ? saveEvangelism : saveOffering} variant="primary" style={styles.modalBtn} />
               </View>
             </View>
           </ScrollView>

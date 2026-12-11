@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, currentServerUrl } from "./client";
 import type {
   User,
   Jimbo,
@@ -9,6 +9,8 @@ import type {
   Offering,
   DashboardStats,
   PaginatedResponse,
+  ProfileUpdate,
+  PublicConfig,
 } from "../types";
 
 export interface LoginPayload {
@@ -28,6 +30,22 @@ export const authApi = {
   changePassword: (current: string, newPass: string) =>
     api.post("/change-password/", { current_password: current, new_password: newPass }),
   me: () => api.get<User>("/users/me/"),
+};
+
+/** Mipangilio ya umma ya server (sheria za nenosiri n.k.); haihitaji kuingia. */
+export const configApi = {
+  get: () => api.get<PublicConfig>("/config/"),
+};
+
+/** Wasifu wa mtumiaji aliyeingia: taarifa zake na picha yake. */
+export const profileApi = {
+  update: (data: ProfileUpdate) => api.patch<User>("/users/me/", data),
+  /** `image` ni data URL, mf. `data:image/jpeg;base64,...` (JPG/PNG/WEBP, isizidi 512 KB). */
+  uploadPhoto: (image: string) => api.put<User>("/users/me/photo/", { image }),
+  removePhoto: () => api.delete<User>("/users/me/photo/"),
+  /** Anwani ya picha (inahitaji header ya Authorization); `?v=` inalazimisha kupakua upya picha ikibadilika. */
+  photoUrl: (userId: number, version: string) =>
+    `${currentServerUrl()}/users/${userId}/photo/?v=${encodeURIComponent(version)}`,
 };
 
 export const dashboardApi = {

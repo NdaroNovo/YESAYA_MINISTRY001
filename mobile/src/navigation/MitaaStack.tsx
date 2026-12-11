@@ -5,6 +5,7 @@ import MtaaChurchesScreen from "../screens/main/MtaaChurchesScreen";
 import ChurchDetailScreen from "../screens/main/ChurchDetailScreen";
 import { colors } from "../theme/colors";
 import type { Mtaa, Church } from "../types";
+import { useI18n } from "../i18n";
 
 export type MitaaStackParamList = {
   MitaaList: undefined;
@@ -15,6 +16,7 @@ export type MitaaStackParamList = {
 const Stack = createNativeStackNavigator<MitaaStackParamList>();
 
 export default function MitaaStack() {
+  const { t } = useI18n();
   return (
     <Stack.Navigator
       screenOptions={{
@@ -26,17 +28,17 @@ export default function MitaaStack() {
       <Stack.Screen
         name="MitaaList"
         component={MitaaScreen}
-        options={{ title: "Mitaa" }}
+        options={{ title: t.nav.mitaa }}
       />
       <Stack.Screen
         name="MtaaChurches"
         component={MtaaChurchesScreen}
-        options={{ title: "Makanisa" }}
+        options={{ title: t.nav.churches }}
       />
       <Stack.Screen
         name="ChurchDetail"
         component={ChurchDetailScreen}
-        options={{ title: "Kanisa" }}
+        options={{ title: t.nav.church }}
       />
     </Stack.Navigator>
   );

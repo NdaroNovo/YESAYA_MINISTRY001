@@ -20,10 +20,12 @@ import { typography } from "../../theme/typography";
 import type { Mtaa, Jimbo } from "../../types";
 import { roleAtLeast, apiErrorMessage } from "../../utils/helpers";
 import type { MitaaStackParamList } from "../../navigation/MitaaStack";
+import { useI18n } from "../../i18n";
 
 type Props = NativeStackScreenProps<MitaaStackParamList, "MitaaList">;
 
 export default function MitaaScreen({ navigation }: Props) {
+  const { t } = useI18n();
   const [mitaa, setMitaa] = useState<Mtaa[]>([]);
   const [jimbo, setJimbo] = useState<Jimbo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,7 +45,7 @@ export default function MitaaScreen({ navigation }: Props) {
       setMitaa(mRes.data);
       setJimbo(jRes.data);
     } catch {
-      Alert.alert("Kosa", "Imeshindwa kupakia mitaa.");
+      Alert.alert(t.common.error, t.mitaa.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -73,7 +75,7 @@ export default function MitaaScreen({ navigation }: Props) {
 
   const save = async () => {
     if (!form.name || !form.jimbo) {
-      Alert.alert("Tafadhali", "Jina la Mtaa na Jimbo zinahitajika.");
+      Alert.alert(t.common.please, t.mitaa.nameAndJimboRequired);
       return;
     }
     const payload = { ...form, jimbo: parseInt(form.jimbo, 10) };
@@ -86,22 +88,22 @@ export default function MitaaScreen({ navigation }: Props) {
       setModalVisible(false);
       load();
     } catch (err) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kuhifadhi mtaa."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.mitaa.saveFailed));
     }
   };
 
   const remove = (id: number) => {
-    Alert.alert("Thibitisha", "Una uhakika unataka kufuta mtaa huu?", [
-      { text: "Ghairi", style: "cancel" },
+    Alert.alert(t.common.confirm, t.mitaa.confirmDelete, [
+      { text: t.common.cancel, style: "cancel" },
       {
-        text: "Futa",
+        text: t.common.delete,
         style: "destructive",
         onPress: async () => {
           try {
             await mtaaApi.delete(id);
             load();
           } catch (err) {
-            Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kufuta mtaa."));
+            Alert.alert(t.common.error, apiErrorMessage(err, t.mitaa.deleteFailed));
           }
         },
       },
@@ -115,7 +117,7 @@ export default function MitaaScreen({ navigation }: Props) {
 
   const saveJimbo = async () => {
     if (!jimboForm.name) {
-      Alert.alert("Tafadhali", "Jina la Jimbo linahitajika.");
+      Alert.alert(t.common.please, t.mitaa.jimboNameRequired);
       return;
     }
     setSavingJimbo(true);
@@ -127,16 +129,18 @@ export default function MitaaScreen({ navigation }: Props) {
       setForm((f) => ({ ...f, jimbo: newJimbo.id.toString() }));
       setJimboModalVisible(false);
     } catch (err) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kuhifadhi Jimbo."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.mitaa.jimboSaveFailed));
     } finally {
       setSavingJimbo(false);
     }
   };
 
-  const getJimboName = (id: number) => jimbo.find((j) => j.id === id)?.name || `Jimbo ${id}`;
+  // Server inarudisha jimbo_name; orodha ya Jimbo (eneo la mtumiaji tu) ni akiba
+  const getJimboName = (item: Mtaa) =>
+    item.jimbo_name || jimbo.find((j) => j.id === item.jimbo)?.name || t.mitaa.jimboFallback(item.jimbo);
 
   const navigateToChurches = (item: Mtaa) => {
-    const mtaaWithJimbo = { ...item, jimbo_name: getJimboName(item.jimbo) };
+    const mtaaWithJimbo = { ...item, jimbo_name: getJimboName(item) };
     navigation.navigate("MtaaChurches", { mtaa: mtaaWithJimbo });
   };
 
@@ -149,9 +153,9 @@ export default function MitaaScreen({ navigation }: Props) {
           </View>
           <View style={styles.itemInfo}>
             <Text style={styles.itemName}>{item.name}</Text>
-            <Text style={styles.itemMeta}>Jimbo: {getJimboName(item.jimbo)}</Text>
-            {item.leader_name ? <Text style={styles.itemMeta}>Kiongozi: {item.leader_name}</Text> : null}
-            {item.location ? <Text style={styles.itemMeta}>Mahali: {item.location}</Text> : null}
+            <Text style={styles.itemMeta}>{t.fields.jimbo}: {getJimboName(item)}</Text>
+            {item.leader_name ? <Text style={styles.itemMeta}>{t.fields.leader}: {item.leader_name}</Text> : null}
+            {item.location ? <Text style={styles.itemMeta}>{t.fields.location}: {item.location}</Text> : null}
           </View>
           <View style={styles.rowEnd}>
             {canWrite && (
@@ -173,7 +177,7 @@ export default function MitaaScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Header title="Mitaa" subtitle="Orodha ya mitaa yaliyosajiliwa" />
+      <Header title={t.mitaa.title} subtitle={t.mitaa.subtitle} />
       <View style={styles.flex}>
         <FlatList
           data={mitaa}
@@ -181,7 +185,7 @@ export default function MitaaScreen({ navigation }: Props) {
           renderItem={renderItem}
           refreshing={loading}
           onRefresh={load}
-          ListEmptyComponent={<EmptyState message="Hakuna mitaa iliyosajiliwa bado." />}
+          ListEmptyComponent={<EmptyState message={t.mitaa.empty} />}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         />
         {canWrite && <FAB onPress={openAdd} />}
@@ -191,39 +195,39 @@ export default function MitaaScreen({ navigation }: Props) {
         <View style={styles.modalOverlay}>
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>{editing ? "Hariri Mtaa" : "Ongeza Mtaa"}</Text>
+              <Text style={styles.modalTitle}>{editing ? t.mitaa.editTitle : t.mitaa.addTitle}</Text>
 
               <Input
-                label="Jina la Mtaa *"
+                label={t.mitaa.nameLabel}
                 value={form.name}
-                onChangeText={(t) => setForm({ ...form, name: t })}
-                placeholder="Weka jina la mtaa"
+                onChangeText={(text) => setForm({ ...form, name: text })}
+                placeholder={t.mitaa.namePlaceholder}
               />
               <Input
-                label="Jina la Kiongozi"
+                label={t.mitaa.leaderLabel}
                 value={form.leader_name}
-                onChangeText={(t) => setForm({ ...form, leader_name: t })}
-                placeholder="Weka jina la kiongozi"
+                onChangeText={(text) => setForm({ ...form, leader_name: text })}
+                placeholder={t.mitaa.leaderPlaceholder}
               />
               <Input
-                label="Simu"
+                label={t.fields.phone}
                 value={form.phone}
-                onChangeText={(t) => setForm({ ...form, phone: t })}
+                onChangeText={(text) => setForm({ ...form, phone: text })}
                 keyboardType="phone-pad"
-                placeholder="Weka nambari ya simu"
+                placeholder={t.fields.phonePlaceholder}
               />
               <Input
-                label="Mahali"
+                label={t.fields.location}
                 value={form.location}
-                onChangeText={(t) => setForm({ ...form, location: t })}
-                placeholder="Weka mahali / anwani"
+                onChangeText={(text) => setForm({ ...form, location: text })}
+                placeholder={t.mitaa.locationPlaceholder}
               />
 
               <View style={styles.jimboHeader}>
-                <Text style={styles.jimboLabel}>Chagua Jimbo *</Text>
+                <Text style={styles.jimboLabel}>{t.mitaa.chooseJimbo}</Text>
                 <TouchableOpacity style={styles.addJimboBtn} onPress={openAddJimbo}>
                   <Icon name="plus" size={14} color={colors.surface} />
-                  <Text style={styles.addJimboBtnText}>Jimbo Mpya</Text>
+                  <Text style={styles.addJimboBtnText}>{t.mitaa.newJimbo}</Text>
                 </TouchableOpacity>
               </View>
               <SelectPicker
@@ -231,12 +235,12 @@ export default function MitaaScreen({ navigation }: Props) {
                 options={jimbo.map((j) => ({ label: j.name, value: j.id.toString() }))}
                 value={form.jimbo}
                 onChange={(v) => setForm({ ...form, jimbo: v })}
-                emptyText="Bonyeza 'Jimbo Mpya' kuongeza."
+                emptyText={t.mitaa.jimboEmpty}
               />
 
               <View style={styles.modalActions}>
-                <Button title="Ghairi" onPress={() => setModalVisible(false)} variant="outline" style={styles.modalBtn} />
-                <Button title="Hifadhi" onPress={save} variant="primary" style={styles.modalBtn} />
+                <Button title={t.common.cancel} onPress={() => setModalVisible(false)} variant="outline" style={styles.modalBtn} />
+                <Button title={t.common.save} onPress={save} variant="primary" style={styles.modalBtn} />
               </View>
             </View>
           </ScrollView>
@@ -246,30 +250,30 @@ export default function MitaaScreen({ navigation }: Props) {
         <View style={styles.modalOverlay}>
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Ongeza Jimbo Jipya</Text>
+              <Text style={styles.modalTitle}>{t.mitaa.addJimboTitle}</Text>
 
               <Input
-                label="Jina la Jimbo *"
+                label={t.mitaa.jimboNameLabel}
                 value={jimboForm.name}
-                onChangeText={(t) => setJimboForm({ ...jimboForm, name: t })}
-                placeholder="Mfano: Jimbo la Kaskazini"
+                onChangeText={(text) => setJimboForm({ ...jimboForm, name: text })}
+                placeholder={t.mitaa.jimboNamePlaceholder}
               />
               <Input
-                label="Makao Makuu"
+                label={t.mitaa.headquarters}
                 value={jimboForm.address}
-                onChangeText={(t) => setJimboForm({ ...jimboForm, address: t })}
-                placeholder="Mfano: Dar es Salaam"
+                onChangeText={(text) => setJimboForm({ ...jimboForm, address: text })}
+                placeholder={t.mitaa.headquartersPlaceholder}
               />
               <Input
-                label="Nchi"
+                label={t.mitaa.country}
                 value={jimboForm.region}
-                onChangeText={(t) => setJimboForm({ ...jimboForm, region: t })}
-                placeholder="Mfano: Tanzania"
+                onChangeText={(text) => setJimboForm({ ...jimboForm, region: text })}
+                placeholder={t.mitaa.countryPlaceholder}
               />
 
               <View style={styles.modalActions}>
-                <Button title="Ghairi" onPress={() => setJimboModalVisible(false)} variant="outline" style={styles.modalBtn} />
-                <Button title={savingJimbo ? "Inahifadhi..." : "Hifadhi"} onPress={saveJimbo} variant="primary" style={styles.modalBtn} />
+                <Button title={t.common.cancel} onPress={() => setJimboModalVisible(false)} variant="outline" style={styles.modalBtn} />
+                <Button title={savingJimbo ? t.common.saving : t.common.save} onPress={saveJimbo} variant="primary" style={styles.modalBtn} />
               </View>
             </View>
           </ScrollView>

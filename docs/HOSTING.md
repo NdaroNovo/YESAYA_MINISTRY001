@@ -1,291 +1,107 @@
-# MWONGOZO WA KUHOST YESAYA_MINISTRY NA KUIFUNGUA KWA SIMU
+# MWONGOZO WA KUHOST YESAYA MINISTRY
 
-## Lengo
-
-Baada ya kumalisha mfumo, unataka:
-1. **Backend** iwe live kwenye internet (test server).
-2. **Mobile App** iweze kuunganishwa na backend hiyo.
-3. **Watu waweze kuifungua kwa simu** (Android).
-
-## Mahali pa Kuhost (Tumia Render — Bila Malipo)
-
-Tutaumia **Render** kwa sababu:
-- Inatoa **Web Service** bila malipo.
-- Inatoa **PostgreSQL Database** bila malipo.
-- Inaunga mkono Django.
-- Ina **health check** tayari (`/api/health/`).
-
----
-
-## HATUA 1: Jiandae (Muhimu Kabla ya Deploy)
-
-### 1.1 Weka code kwenye GitHub au GitLab
-
-Ikiwa bado hujaweka, fungua terminal:
-
-```bash
-cd "c:\xampp\htdocs\YESAYA MINISTRY"
-git init
-git add .
-git commit -m "Initial commit"
-```
-
-Kisha weka kwenye GitHub:
-
-```bash
-git remote add origin https://github.com/username/yesaya-ministry.git
-git branch -M main
-git push -u origin main
-```
-
-Badala ya `username`, weka jina lako la GitHub.
-
-### 1.2 Hakikisha files zifuatazo zipo
-
-- `backend/render.yaml` — inaelezea Render setup.
-- `backend/build.sh` — inafanya migrate, collectstatic, seed.
-- `backend/requirements.txt` — ina dependencies zote za Python.
-
----
-
-## HATUA 2: Sajili Akaunti ya Render
-
-1. Fungua: https://render.com
-2. Bonyeza **Sign Up** (unaweza kutumia GitHub account).
-3. Thibitisha email.
-4. Ingia kwenye Dashboard.
-
----
-
-## HATUA 3: Deploy Backend kwa Render
-
-### 3.1 Deploy kwa kutumia Blueprint (Rahisi zaidi)
-
-1. Katika Render Dashboard, bonyeza **Blueprints**.
-2. Bonyeza **New Blueprint Instance**.
-3. Chagua repository yako `yesaya-ministry`.
-4. Render itauliza jina la service. Weka jina kama `yesaya-ministry-api`.
-5. Bonyeza **Apply**.
-6. Render itasoma `backend/render.yaml` na kuanzisha:
-   - Web Service ya Django
-   - PostgreSQL database
-7. Subiri hadi deploy iwe **Live** (inaweza chukua dakika 5-10).
-
-### 3.1b Deploy kwa kutumia Web Service (Manual)
-
-Ikiwa Blueprint haifanyi kazi:
-
-1. Dashboard → **New** → **Web Service**.
-2. Chagua repository yako.
-3. Weka:
-   - **Name:** `yesaya-ministry-api`
-   - **Runtime:** Python 3
-   - **Build Command:** `./backend/build.sh` au `cd backend && ./build.sh`
-   - **Start Command:** `cd backend && gunicorn backend.wsgi:application`
-4. Ongeza environment variables:
-   - `DATABASE_URL` → (utaweka baada ya hatua 3.2)
-   - `SECRET_KEY` → (tengeneza string ndefu, mfano: `django-insecure-12345...`)
-   - `DEBUG=False`
-   - `ALLOWED_HOSTS=yesaya-ministry-api.onrender.com,*`
-   - `CORS_ALLOW_ALL_ORIGINS=True`
-5. Bonyeza **Create Web Service**.
-
-### 3.2 Unda PostgreSQL Database
-
-1. Dashboard → **New** → **PostgreSQL**.
-2. Weka:
-   - **Name:** `yesaya-ministry-db`
-   - **Database:** `yesaya_ministry`
-   - **User:** `yesaya_ministry`
-3. Bonyeza **Create Database**.
-4. Baada ya database kuwa ready, bonyeza **Copy** kwa **Internal Database URL**.
-5. Enda kwenye Web Service → **Environment** → **Add Environment Variable**:
-   - Key: `DATABASE_URL`
-   - Value: URL uliyokopoa
-6. Bonyeza **Save Changes**.
-
-### 3.3 Anzisha upya Web Service
-
-Baada ya kuweka `DATABASE_URL`, bonyeza **Manual Deploy** → **Deploy latest commit**. Hii itafanya:
-- Install Python packages
-- Run migrations
-- Seed default offering types
-- Start Django server
-
-### 3.4 Hakikisha Backend Inafanya Kazi
-
-Fungua browser:
-
-```
-https://yesaya-ministry-api.onrender.com/api/health/
-```
-
-Ikiwa unaona:
-
-```json
-{"status": "ok", "service": "YESAYA MINISTRY API"}
-```
-
-Backend iko live.
-
----
-
-## HATUA 4: Unda Superuser
-
-Ili uweze kuingia kwenye app, unahitaji user. Kuna njia mbili:
-
-### Njia A: Kwa kutumia Shell (Ikiwa Shell ipo kwenye plan yako)
-
-1. Render Dashboard → Web Service (`yesaya-ministry-api`) → **Shell**.
-2. Andika:
-
-```bash
-cd backend
-python manage.py createsuperuser
-```
-
-3. Jaza:
-   - Username: `admin`
-   - Email: `admin@yesaya.com`
-   - Password: (weka nenosiri kali, rudia)
-
-### Njia B: Kwa kutumia Environment Variables (Bora kwa Free Tier)
-
-1. Render Dashboard → Web Service (`yesaya-ministry-api`) → **Environment**.
-2. Ongeza variables hizi:
-
-| Key | Value |
-|-----|-------|
-| `DJANGO_SUPERUSER_USERNAME` | `admin` |
-| `DJANGO_SUPERUSER_EMAIL` | `admin@yesaya.com` |
-| `DJANGO_SUPERUSER_PASSWORD` | (weka nenosiri kali) |
-
-3. Bonyeza **Save Changes**.
-4. Bonyeza **Manual Deploy** → **Deploy latest commit**.
-5. Build script itaanzisha superuser moja kwa moja.
-
-Sasa unaweza kuingia kwenye app kwa `admin` na nenosiri lako.
-
----
-
-## HATUA 5: Unganisha Mobile App na Backend
-
-1. Fungua faili:
-   ```
-   mobile/src/utils/env.ts
-   ```
-
-2. Badilisha `API_URL` kuwa URL ya backend yako:
-
-```ts
-const API_URL = "https://yesaya-ministry-api.onrender.com/api";
-```
-
-3. Save file.
-
----
-
-## HATUA 6: Fungua App Kwenye Simu
+Lengo: web system ipatikane mtandaoni (mf. `https://yesaya.example.org`), watu waingie kwenye mfumo,
+na wapakue app ya Android kupitia ukurasa wa `/download`.
 
 Kuna njia mbili:
 
-### Njia A: Kwa kutumia Expo Go (Rahisi, bila kujenga APK)
-
-1. Sakinisha **Expo Go** kutoka Play Store kwenye simu yako.
-2. Kwenye kompyuta, fungua terminal:
-
-```bash
-cd "c:\xampp\htdocs\YESAYA MINISTRY\mobile"
-npm install --legacy-peer-deps
-npx expo start
-```
-
-3. Scanner QR code itaonekana.
-4. Fungua **Expo Go** kwenye simu, skeni QR code.
-5. App itaanza kufunguka kwenye simu.
-
-**Gharama:** Bure. **Lazima:** Simu na kompyuta kuwa kwenye same Wi-Fi.
-
-### Njia B: Kujenga APK (Kushare na watu wengi)
-
-1. Sakinisha EAS CLI:
-
-```bash
-npm install -g eas-cli
-```
-
-2. Login kwenye EAS:
-
-```bash
-eas login
-```
-
-3. Hakiiki `mobile/eas.json` ipo (imeandikwa tayari).
-
-4. Anzisha build:
-
-```bash
-cd "c:\xampp\htdocs\YESAYA MINISTRY\mobile"
-eas build -p android --profile preview
-```
-
-5. Subiri (inaweza chukua dakika 10-20).
-6. EAS itakupa link ya kupakua APK.
-7. Pakua APK ukiweke kwenye simu, kisha install.
+| Njia | Inafaa kwa | Database |
+|------|-----------|----------|
+| **A. VPS + Docker Compose** | Server yako (DigitalOcean, Contabo, Hetzner...) | MySQL ndani ya Docker |
+| **B. Render** | Kuanza bila kusimamia server | MySQL ya nje (Aiven, Railway, cPanel...) |
 
 ---
 
-## HATUA 7: Test kwa Simu
+## Njia A: VPS + Docker Compose
 
-1. Fungua app.
-2. Utaona skrini ya login na ikoni `MY`.
-3. Weka username `admin` na password uliyounda.
-4. App itapakua dashboard, makanisa, ripoti, n.k.
+1. Sakinisha Docker kwenye server, kisha pakua code:
+   ```bash
+   git clone <repo-yako> yesaya && cd yesaya
+   ```
+2. Tengeneza faili `.env` kwenye folda kuu (karibu na `docker-compose.yml`):
+   ```env
+   APP_ENV=production
+   SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+   MYSQL_PASSWORD=<nenosiri-imara>
+   MYSQL_ROOT_PASSWORD=<nenosiri-imara-jingine>
+   CORS_ORIGINS=https://yesaya.example.org
+   APK_DOWNLOAD_URL=https://yesaya.example.org/download
+   LATEST_APP_VERSION=1.2.0
+   INITIAL_ADMIN_USERNAME=Yesaya
+   INITIAL_ADMIN_PASSWORD=Yesaya@2026
+   ```
+3. Weka APK: `frontend/public/downloads/yesaya-ministry.apk`
+4. Washa:
+   ```bash
+   docker compose up -d --build
+   ```
+   Ingia kwa akaunti ya `INITIAL_ADMIN_*`, kisha badilisha nenosiri mara moja (**Wasifu**).
+5. Weka domain + HTTPS mbele ya port 3000 (mf. Caddy: `yesaya.example.org { reverse_proxy localhost:3000 }`).
+6. Backup ya kila siku:
+   ```bash
+   docker compose exec mysql sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" yesaya' > backup-$(date +%F).sql
+   ```
+
+Kusasisha: `git pull && docker compose up -d --build` (migrations zinaendeshwa kiotomatiki backend ikiwaka).
+
+---
+
+## Njia B: Render
+
+1. Tengeneza MySQL 8 (utf8mb4) kwa mtoa huduma yeyote, upate:
+   `mysql+pymysql://USER:PASSWORD@HOST:3306/DBNAME?charset=utf8mb4`
+2. Weka code kwenye GitHub/GitLab.
+3. Render Dashboard → **Blueprints** → **New Blueprint Instance** → chagua repo.
+   Render itasoma `render.yaml` na kuunda huduma mbili:
+   - `yesaya-api` (FastAPI) — inaendesha `alembic upgrade head` na `seed-defaults` kila deploy
+   - `yesaya-web` (Next.js) — inapeleka `/api/*` kwa `yesaya-api`
+4. Jaza env vars ambazo Render itaziomba:
+   | Huduma | Key | Mfano |
+   |--------|-----|-------|
+   | yesaya-api | `DATABASE_URL` | URL ya MySQL ya hatua 1 |
+   | yesaya-api | `CORS_ORIGINS` | `https://yesaya-web.onrender.com` |
+   | yesaya-api | `APK_DOWNLOAD_URL` | `https://yesaya-web.onrender.com/download` |
+   | yesaya-api | `INITIAL_ADMIN_USERNAME` | `Yesaya` |
+   | yesaya-api | `INITIAL_ADMIN_PASSWORD` | `Yesaya@2026` |
+   | yesaya-web | `API_PROXY_TARGET` | `https://yesaya-api.onrender.com` (anwani ya API, bila `/api`) |
+   | yesaya-web | `NEXT_PUBLIC_APK_URL` | link ya APK (mf. GitHub Releases) |
+5. Super Admin wa kwanza anaundwa wakati wa deploy. Ingia, kisha badilisha nenosiri (**Wasifu**).
+6. Kagua: `https://yesaya-web.onrender.com/api/health/` irudishe `{"status": "ok", ...}`.
+
+> Kwenye Render, faili zilizowekwa ndani ya server zinapotea kila deploy; hivyo APK iwekwe
+> kwenye link ya nje (GitHub Releases ni bure) kupitia `NEXT_PUBLIC_APK_URL`.
+
+---
+
+## Kuunganisha App ya Simu
+
+1. Kwenye `mobile/src/utils/env.ts` weka `API_URL = "https://<web-yako>/api"`.
+2. Jenga APK: `cd mobile && eas build -p android --profile preview`.
+3. Weka APK mahali ukurasa wa `/download` unapoielekeza (hatua A.3 au `NEXT_PUBLIC_APK_URL`).
+4. Ukitoa toleo jipya: ongeza `version` kwenye `mobile/app.json`, jenga APK, kisha badilisha
+   `LATEST_APP_VERSION` (backend) na `NEXT_PUBLIC_APP_VERSION` (web). Watumiaji wa app ya zamani
+   wataonyeshwa ujumbe wa kupakua toleo jipya.
+
+Bila kujenga APK upya, anwani ya server inaweza kubadilishwa ndani ya app: **Login → Server**.
+
+---
+
+## Kusakinisha App kwenye iPhone, Android na PC
+
+Baada ya mfumo kuwa mtandaoni kwa **https://**, watumiaji wanafungua `https://<web-yako>/download`:
+ukurasa unatambua kifaa chao na kuonyesha hatua zake (Android: APK au "Install"; iPhone/iPad:
+Safari → Share → "Add to Home Screen"; PC: Chrome/Edge → "Install"). Bila https (mf. anwani ya IP
+kwenye WiFi) mfumo unafanya kazi kwenye kivinjari, lakini kusakinisha kama app hakuwezekani.
 
 ---
 
 ## Changamoto Zinazoweza Kutokea
 
-### 1. "CORS error" kwenye app
-
-**Sababu:** Backend hairuhusu app kufikia.  
-**Suluhisho:** Hakikisha `CORS_ALLOW_ALL_ORIGINS=True` imewekwa kwenye Render env vars.
-
-### 2. "Cannot connect to server"
-
-**Sababu:** Backend haijawahi deploy vizuri.  
-**Suluhisho:** Angalia Render logs, hakikisha `DATABASE_URL` imewekwa, halafu deploy tena.
-
-### 3. App inafungua lakini login haifanyi kazi
-
-**Sababu:** Hakuna superuser.  
-**Suluhisho:** Run `python manage.py createsuperuser` katika Render shell.
-
-### 4. Build ya APK inashindwa
-
-**Sababu:** Assets hazipo au EAS haijaweka.  
-**Suluhisho:** Hakikisha una `icon.png` na `splash.png` katika `mobile/assets/`. Pia hakikisha `eas login` imefanyika.
-
----
-
-## Mfano wa URL Baada ya Host
-
-| Sehemu | URL ya mfano |
-|--------|--------------|
-| Backend API | `https://yesaya-ministry-api.onrender.com/api/` |
-| Health Check | `https://yesaya-ministry-api.onrender.com/api/health/` |
-| Admin Panel | `https://yesaya-ministry-api.onrender.com/admin/` |
-| Mobile App | `YESAYA_MINISTRY` (apk au Expo Go) |
-
----
-
-## Muhtasari wa Hatua
-
-1. Weka code kwenye GitHub.
-2. Sajili Render.
-3. Deploy backend kwa Blueprint au Web Service.
-4. Unda PostgreSQL database na uunganishe.
-5. Unda superuser.
-6. Weka `API_URL` ndani ya `mobile/src/utils/env.ts`.
-7. Run `npx expo start` au `eas build -p android --profile preview`.
-8. Fungua app kwa simu.
+| Tatizo | Suluhisho |
+|--------|-----------|
+| Backend haiwaki: "SECRET_KEY ... production" | Weka `SECRET_KEY` ndefu (herufi 32+) |
+| `Can't connect to MySQL server` | Kagua host/port/nenosiri kwenye `DATABASE_URL`; ruhusu IP ya server kwenye firewall ya MySQL |
+| Nenosiri la MySQL lina `@` au `#` | Liandike kwa URL encoding (`@` → `%40`, `#` → `%23`) |
+| Web inafunguka lakini login inasema server haipatikani | `API_PROXY_TARGET` ya web haielekezi kwa backend |
+| App ya simu haiunganishi | `API_URL` iishie na `/api` na iwe `https://` |
+| Kitufe cha "Pakua" kwenye `/download` kinaleta 404 | Weka faili `frontend/public/downloads/yesaya-ministry.apk` au `NEXT_PUBLIC_APK_URL` |

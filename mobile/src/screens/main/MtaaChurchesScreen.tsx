@@ -20,10 +20,12 @@ import { typography } from "../../theme/typography";
 import type { Church, Mtaa } from "../../types";
 import { roleAtLeast, apiErrorMessage } from "../../utils/helpers";
 import type { MitaaStackParamList } from "../../navigation/MitaaStack";
+import { useI18n, getMessages } from "../../i18n";
 
 type Props = NativeStackScreenProps<MitaaStackParamList, "MtaaChurches">;
 
 export default function MtaaChurchesScreen({ route, navigation }: Props) {
+  const { t } = useI18n();
   const { mtaa } = route.params;
   const [churches, setChurches] = useState<Church[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,7 +47,8 @@ export default function MtaaChurchesScreen({ route, navigation }: Props) {
       const res = await churchApi.get(mtaa.id);
       setChurches(res.data);
     } catch {
-      Alert.alert("Kosa", "Imeshindwa kupakia makanisa.");
+      const messages = getMessages();
+      Alert.alert(messages.common.error, messages.churchForm.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -53,8 +56,11 @@ export default function MtaaChurchesScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     load();
-    navigation.setOptions({ title: `Makanisa — ${mtaa.name}` });
-  }, [load, mtaa.name, navigation]);
+  }, [load]);
+
+  useEffect(() => {
+    navigation.setOptions({ title: t.mtaaChurches.headerTitle(mtaa.name) });
+  }, [mtaa.name, navigation, t]);
 
   const openAdd = () => {
     setEditing(null);
@@ -76,7 +82,7 @@ export default function MtaaChurchesScreen({ route, navigation }: Props) {
 
   const save = async () => {
     if (!form.name) {
-      Alert.alert("Tafadhali", "Jina la kanisa linahitajika.");
+      Alert.alert(t.common.please, t.mtaaChurches.nameRequired);
       return;
     }
     const payload: Partial<Church> = {
@@ -96,22 +102,22 @@ export default function MtaaChurchesScreen({ route, navigation }: Props) {
       setModalVisible(false);
       load();
     } catch (err) {
-      Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kuhifadhi kanisa."));
+      Alert.alert(t.common.error, apiErrorMessage(err, t.churchForm.saveFailed));
     }
   };
 
   const remove = (id: number) => {
-    Alert.alert("Thibitisha", "Una uhakika unataka kufuta kanisa hili?", [
-      { text: "Ghairi", style: "cancel" },
+    Alert.alert(t.common.confirm, t.mtaaChurches.confirmDelete, [
+      { text: t.common.cancel, style: "cancel" },
       {
-        text: "Futa",
+        text: t.common.delete,
         style: "destructive",
         onPress: async () => {
           try {
             await churchApi.delete(id);
             load();
           } catch (err) {
-            Alert.alert("Kosa", apiErrorMessage(err, "Imeshindwa kufuta kanisa."));
+            Alert.alert(t.common.error, apiErrorMessage(err, t.churchForm.deleteFailed));
           }
         },
       },
@@ -137,7 +143,7 @@ export default function MtaaChurchesScreen({ route, navigation }: Props) {
             ) : null}
             {item.member_count ? (
               <Text style={styles.itemMeta}>
-                <Icon name="account-group" size={13} color={colors.textMuted} /> {item.member_count} wanachama
+                <Icon name="account-group" size={13} color={colors.textMuted} /> {t.mtaaChurches.memberCount(item.member_count)}
               </Text>
             ) : null}
           </View>
@@ -170,11 +176,11 @@ export default function MtaaChurchesScreen({ route, navigation }: Props) {
           onRefresh={load}
           ListHeaderComponent={
             <Text style={styles.subtitle}>
-              Jimbo: {mtaa.jimbo_name || `#${mtaa.jimbo}`}  •  Mtaa: {mtaa.name}
+              {t.fields.jimbo}: {mtaa.jimbo_name || `#${mtaa.jimbo}`}  •  {t.fields.mtaa}: {mtaa.name}
             </Text>
           }
           ListEmptyComponent={
-            <EmptyState message="Hakuna makanisa katika mtaa huu. Bonyeza + kuongeza." />
+            <EmptyState message={t.mtaaChurches.empty} />
           }
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         />
@@ -186,50 +192,50 @@ export default function MtaaChurchesScreen({ route, navigation }: Props) {
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <View style={styles.modalContent}>
               <Text style={styles.modalTitle}>
-                {editing ? "Hariri Kanisa" : "Ongeza Kanisa"}
+                {editing ? t.churchForm.editTitle : t.churchForm.addTitle}
               </Text>
-              <Text style={styles.modalSub}>Mtaa: {mtaa.name}</Text>
+              <Text style={styles.modalSub}>{t.fields.mtaa}: {mtaa.name}</Text>
               <Input
-                label="Jina la Kanisa *"
+                label={t.churchForm.nameLabel}
                 value={form.name}
-                onChangeText={(t) => setForm({ ...form, name: t })}
-                placeholder="Weka jina la kanisa"
+                onChangeText={(text) => setForm({ ...form, name: text })}
+                placeholder={t.churchForm.namePlaceholder}
               />
               <Input
-                label="Mchungaji"
+                label={t.fields.pastor}
                 value={form.pastor_name}
-                onChangeText={(t) => setForm({ ...form, pastor_name: t })}
-                placeholder="Weka jina la mchungaji"
+                onChangeText={(text) => setForm({ ...form, pastor_name: text })}
+                placeholder={t.churchForm.pastorPlaceholder}
               />
               <Input
-                label="Simu"
+                label={t.fields.phone}
                 value={form.phone}
-                onChangeText={(t) => setForm({ ...form, phone: t })}
+                onChangeText={(text) => setForm({ ...form, phone: text })}
                 keyboardType="phone-pad"
-                placeholder="Nambari ya simu"
+                placeholder={t.mtaaChurches.phonePlaceholder}
               />
               <Input
-                label="Anwani"
+                label={t.fields.address}
                 value={form.address}
-                onChangeText={(t) => setForm({ ...form, address: t })}
-                placeholder="Mahali pa kanisa"
+                onChangeText={(text) => setForm({ ...form, address: text })}
+                placeholder={t.mtaaChurches.addressPlaceholder}
               />
               <Input
-                label="Idadi ya Wanachama"
+                label={t.fields.memberCount}
                 value={form.member_count}
-                onChangeText={(t) => setForm({ ...form, member_count: t })}
+                onChangeText={(text) => setForm({ ...form, member_count: text })}
                 keyboardType="numeric"
                 placeholder="0"
               />
               <View style={styles.modalActions}>
                 <Button
-                  title="Ghairi"
+                  title={t.common.cancel}
                   onPress={() => setModalVisible(false)}
                   variant="outline"
                   style={styles.modalBtn}
                 />
                 <Button
-                  title="Hifadhi"
+                  title={t.common.save}
                   onPress={save}
                   variant="primary"
                   style={styles.modalBtn}

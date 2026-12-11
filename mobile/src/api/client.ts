@@ -2,6 +2,7 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { ENV } from "../utils/env";
+import { getLanguage } from "../i18n";
 
 export const ACCESS_KEY = "ym_access_token";
 export const REFRESH_KEY = "ym_refresh_token";
@@ -61,10 +62,30 @@ export function setLastLocation(loc: { latitude: number; longitude: number } | n
 // ---------- Tokens ----------
 
 let onAuthFailure: (() => void) | null = null;
+let onPasswordChangeRequired: (() => void) | null = null;
+
+/** Server inarudisha 403 yenye code hii kama mtumiaji lazima abadilishe nenosiri kwanza. */
+export const PASSWORD_CHANGE_REQUIRED = "password_change_required";
 
 /** AppNavigator inasajili hii ili mtumiaji arudishwe Login refresh token ikiisha. */
 export function setAuthFailureHandler(handler: () => void) {
   onAuthFailure = handler;
+}
+
+/** AppNavigator inasajili hii ili mtumiaji apelekwe skrini ya kubadilisha nenosiri. */
+export function setPasswordChangeRequiredHandler(handler: () => void) {
+  onPasswordChangeRequired = handler;
+}
+
+/** Je, kosa hili ni "lazima ubadilishe nenosiri kwanza"? */
+export function isPasswordChangeRequired(error: unknown): boolean {
+  const response = (error as AxiosError<{ code?: string }> | undefined)?.response;
+  return response?.status === 403 && response.data?.code === PASSWORD_CHANGE_REQUIRED;
+}
+
+/** Token ya sasa, kwa maombi yasiyopita axios (mf. picha za <Image> zinazohitaji header). */
+export async function getAccessToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(ACCESS_KEY);
 }
 
 api.interceptors.request.use(async (config) => {
@@ -76,6 +97,8 @@ api.interceptors.request.use(async (config) => {
     config.headers["X-Location-Lat"] = lastLocation.latitude.toFixed(6);
     config.headers["X-Location-Lng"] = lastLocation.longitude.toFixed(6);
   }
+  // Backend inarudisha ujumbe wa makosa kwa lugha hii
+  config.headers["Accept-Language"] = getLanguage();
   return config;
 });
 
@@ -97,6 +120,10 @@ async function refreshAccessToken(): Promise<string | null> {
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
+    if (isPasswordChangeRequired(error)) {
+      onPasswordChangeRequired?.();
+      return Promise.reject(error);
+    }
     const original = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
     const isAuthCall = original?.url?.startsWith("/auth/");
     if (error.response?.status === 401 && original && !original._retried && !isAuthCall) {

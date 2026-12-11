@@ -1,206 +1,207 @@
-# YESAYA MINISTRY MANAGEMENT SYSTEM v3.0
+# YESAYA MINISTRY MANAGEMENT SYSTEM v4.0
 
-Enterprise-level church and ministry management system for managing Jimbo, Mitaa, Churches, Evangelism Data, Offerings, Financial Reports, Users and Organizational Reporting.
+Mfumo wa kusimamia Jimbo, Mitaa, Makanisa, taarifa za Uinjilisti na Matoleo (pamoja na mgawanyo
+wa Kanisa/Jimbo), ripoti, watumiaji kwa roles, na kumbukumbu za mfumo.
+Una sehemu tatu: **web system**, **API** na **app ya Android** inayopakuliwa kutoka kwenye web.
 
 ## Tech Stack
 
-- **Frontend:** React + TypeScript + Vite + Tailwind CSS + ShadCN UI
-- **State:** Redux Toolkit + React Hook Form + Zod
-- **Routing:** React Router
-- **Backend:** Django + Django REST Framework
-- **Auth:** JWT (SimpleJWT)
-- **Database:** PostgreSQL (production), SQLite (development)
-- **Storage:** Supabase Storage (production)
-- **Charts:** Recharts
-- **PDF:** React PDF / ReportLab
+| Sehemu | Teknolojia |
+|--------|------------|
+| Web (`frontend/`) | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Recharts |
+| API (`backend/`) | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic, JWT |
+| Database | MySQL 8 (production) · SQLite (maendeleo na tests) |
+| App ya simu (`mobile/`) | React Native + Expo (Android APK) |
 
-## Project Structure
+## Mpangilio wa Project
 
 ```
-YESAYA MINISTRY/
-├── frontend/          # React TypeScript SPA (web)
-├── mobile/            # React Native + Expo Android app
-├── backend/           # Django REST API
-├── docs/              # Documentation pages
-│   ├── DOCUMENTATION.md # Full app documentation
-│   └── HOSTING.md     # Step-by-step hosting guide
-├── ARCHITECTURE.md    # Full specification
-└── README.md
+YESAYA_MINISTRY001/
+├── backend/                 # FastAPI (tazama ARCHITECTURE.md kwa tabaka zake)
+│   ├── app/
+│   │   ├── core/            # config, database, security, errors, roles
+│   │   ├── models/          # SQLAlchemy models (tabo za MySQL)
+│   │   ├── schemas/         # Pydantic: data inayoingia/kutoka kwenye API
+│   │   ├── repositories/    # Maswali ya database (BaseRepository + moja kwa kila model)
+│   │   ├── services/        # Business logic (ruhusa, mgawanyo, audit)
+│   │   ├── api/routes/      # Endpoints (HTTP tu, bila logic)
+│   │   ├── seeders/         # Data ya mwanzo na ya demo
+│   │   ├── cli.py           # Amri: seed-defaults, seed-demo, create-admin
+│   ├── data/                # Data ya mwanzo (mf. aina za matoleo na asilimia zake)
+│   │   └── main.py          # create_app()
+│   ├── migrations/          # Alembic
+│   └── tests/               # pytest
+├── frontend/                # Next.js
+│   └── src/
+│       ├── app/             # Kurasa: /, /download, /login, (dashboard)/...
+│       ├── components/      # ui/, shared/, layout/, reports/, feedback/
+│       ├── hooks/           # use-resource-list, use-crud-form, use-geolocation...
+│       ├── lib/             # api/ (ApiClient, ResourceService), storage/, reports/, format...
+│       ├── providers/       # AuthProvider
+│       └── types/           # Aina za data za API
+├── mobile/                  # App ya Android (Expo)
+├── docs/                    # DOCUMENTATION.md, HOSTING.md
+├── docker-compose.yml       # MySQL + API + Web kwa amri moja
+└── render.yaml              # Blueprint ya Render
 ```
 
-## Prerequisites
-
-- **Node.js** 18+ and **npm** (for the frontend)
-- **Python** 3.10+ and **pip** (for the backend)
-- **PostgreSQL** (optional; SQLite works for development)
-- **Redis** (optional; required for Celery tasks)
-
-## Vipengele (Web App)
-
-| Ukurasa | Kazi | Nani anaweza kuhariri |
-|---------|------|------------------------|
-| Dashboard | Takwimu halisi, grafu ya matoleo kwa mwezi, shughuli za karibuni, hatua za kuanza | — |
-| Jimbo / Mitaa | Kusajili, kuhariri, kuondoa | Jimbo Admin+ |
-| Makanisa | Kusajili, kutafuta, kuchuja kwa mtaa | Mtaa Leader+ (mtaa wake tu) |
-| Uinjilisti | Taarifa za kila mwezi kwa kanisa (moja kwa kila mwezi) | Church Leader+ (kanisa lake tu) |
-| Matoleo | Kiasi + mgawanyo wa Kanisa/Jimbo unaohesabiwa kiotomatiki | Church Leader+ (kanisa lake tu) |
-| Ripoti | Ripoti rasmi ya Jimbo/Mtaa/Kanisa kwa mwezi au mwaka; Print/PDF na CSV | wote |
-| Watumiaji | Kuunda akaunti, role, nenosiri, kuzima akaunti | Super Admin |
-| Kumbukumbu (Audit) | Nani alifanya nini, lini, IP na location | Jimbo Admin+ (kusoma) |
-| Mipangilio | Aina za matoleo na asilimia za mgawanyo | Jimbo Admin+ |
-| Wasifu | Kubadilisha nenosiri, kuwasha/kuzima location | wote |
-
-Viewer anaweza kusoma tu. Kuondoa Mtaa/Kanisa/Mtumiaji ni *soft delete* (data haipotei).
-
-## Kuendesha App Nzima kwa Server Moja (Windows)
-
-Django inahudumia frontend iliyojengwa (`frontend/dist`) na API kwenye URL moja:
+## Kujaribu Kwenye Kompyuta Hii (Windows)
 
 ```powershell
-cd frontend; npm install; npm run build
-cd ..\backend
-.\venv\Scripts\python.exe manage.py migrate
-.\venv\Scripts\python.exe manage.py collectstatic --no-input
-.\venv\Scripts\waitress-serve.exe --listen=127.0.0.1:8000 backend.wsgi:application
+powershell -ExecutionPolicy Bypass -File .\start-local.ps1            # web: http://localhost:3100
+powershell -ExecutionPolicy Bypass -File .\start-local.ps1 -Rebuild   # baada ya kubadilisha code ya web
+powershell -ExecutionPolicy Bypass -File .\start-local.ps1 -Stop      # kuzima
+powershell -ExecutionPolicy Bypass -File .\start-local.ps1 -Demo      # jaza pia data ya demo
 ```
 
-Fungua `http://127.0.0.1:8000`. Kupata link ya HTTPS ya kujaribu kwenye simu (ya muda, inafanya kazi kompyuta ikiwa imewashwa):
+Inatumia SQLite (`backend/yesaya_dev.db`). Akaunti ya kwanza inatoka `backend/.env`
+(`INITIAL_ADMIN_USERNAME=Yesaya`, `INITIAL_ADMIN_PASSWORD=Yesaya@2026`). Baada ya kuingia,
+badilisha nenosiri kwenye **Wasifu**.
 
-```powershell
-cloudflared tunnel --url http://127.0.0.1:8000
+## Mipangilio (hakuna kilichoandikwa ndani ya code)
+
+Kila kitu cha uendeshaji kinabadilishwa bila kugusa code:
+
+| Nini | Wapi |
+|------|------|
+| Super Admin wa kwanza | `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_PASSWORD`, `INITIAL_ADMIN_FULL_NAME`, `INITIAL_ADMIN_MUST_CHANGE_PASSWORD` (backend `.env`) |
+| Ukubwa wa picha ya mtumiaji | `PHOTO_MAX_KB` (backend `.env`) |
+| Sera ya nenosiri | `PASSWORD_MIN_LENGTH`, `PASSWORD_REQUIRE_COMPLEXITY` (backend `.env`; web inaisoma kupitia `/api/config/`) |
+| Muda wa kuingia (tokens) | `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS` |
+| Aina za matoleo za mwanzo na asilimia | `backend/data/default_offering_types.json` (baadaye: **Mipangilio** ndani ya mfumo) |
+| Toleo la app na link ya APK | `LATEST_APP_VERSION`, `APK_DOWNLOAD_URL` (backend), `NEXT_PUBLIC_APK_URL`, `NEXT_PUBLIC_APP_VERSION` (web) |
+| Jina la shirika na sarafu | `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_CURRENCY` (web), `EXPO_PUBLIC_APP_NAME` (simu) |
+| Anwani ya server kwa app ya simu | `EXPO_PUBLIC_API_URL` (`mobile/.env`) au **Login → Server** ndani ya app |
+| Database, siri, CORS | `DATABASE_URL`, `SECRET_KEY`, `CORS_ORIGINS` |
+
+## Ulinzi wa taarifa (nani anaona nini)
+
+| Jukumu | Anaona na kuandika |
+|--------|--------------------|
+| Super Admin | Kila kitu; ndiye anasajili majimbo na kuunda watumiaji |
+| Jimbo Admin | Jimbo alilopewa tu (mitaa, makanisa, taarifa, watumiaji na kumbukumbu zake) |
+| Kiongozi wa Mtaa | Mtaa alioupewa tu |
+| Kiongozi wa Kanisa | Kanisa moja au zaidi alilopewa |
+| Viewer | Jimbo alilopewa (au yote bila jimbo); kusoma tu |
+
+Server ndiyo inachuja kila ombi, hivyo taarifa za jimbo moja haziwezi kuonekana kwenye jimbo jingine.
+Mtumiaji mpya (au aliyewekewa nenosiri na msimamizi) **analazimika kubadilisha nenosiri** anapoingia mara ya kwanza.
+Kila mtumiaji anahariri wasifu wake (jina, jina la mtumiaji, barua pepe, simu, picha) isipokuwa jukumu na eneo.
+
+Super Admin wa kwanza anaundwa **mara moja tu** (kama hakuna Super Admin). Nenosiri likibadilishwa,
+kuendesha `seed-defaults` tena au deploy mpya hakulirudishi.
+
+## Kuanza Haraka (Docker)
+
+```bash
+docker compose up --build        # weka INITIAL_ADMIN_USERNAME / INITIAL_ADMIN_PASSWORD kwenye .env kwanza
 ```
 
-## Demo (SQLite yenye data)
+- Web: http://localhost:3000 · Kupakua app: http://localhost:3000/download
+- API docs (Swagger): http://localhost:3000/api/docs
 
-```powershell
+## Kuendesha Bila Docker
+
+Mahitaji: Python 3.12, Node 20, MySQL 8 (au acha SQLite kwa majaribio).
+
+### 1. Backend
+
+```bash
 cd backend
-powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
+python -m venv .venv
+.venv\Scripts\activate            # Linux/Mac: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env            # kisha weka DATABASE_URL na SECRET_KEY
+alembic upgrade head              # inaunda tabo
+python -m app.cli seed-defaults   # aina za matoleo + Super Admin wa kwanza (kutoka .env)
+uvicorn app.main:app --reload     # http://127.0.0.1:8000/api/docs
 ```
 
-Inatumia `backend/demo.sqlite3` (Mitaa 3, Makanisa 8, taarifa za miezi 12) na akaunti
-`demo_admin`, `demo_jimbo`, `demo_mtaa`, `demo_kanisa`, `demo_viewer` — nenosiri `Demo@2026`.
-Kwenye APK: **Login → Server → `IP-ya-kompyuta:8010`**. Maelezo kamili: `docs/DOCUMENTATION.md` sehemu ya 10.
+Bila `DATABASE_URL`, backend inatumia SQLite (`backend/yesaya_dev.db`).
+Database ya MySQL iundwe hivi:
 
-## Development Quick Start
+```sql
+CREATE DATABASE yesaya_ministry CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'yesaya'@'%' IDENTIFIED BY 'nenosiri-lako';
+GRANT ALL PRIVILEGES ON yesaya_ministry.* TO 'yesaya'@'%';
+```
 
-### Frontend
+Data ya majaribio: `python -m app.cli seed-demo` (watumiaji `demo_admin`, `demo_jimbo`, `demo_mtaa`,
+`demo_kanisa`, `demo_viewer`; nenosiri `Demo@2026`).
+
+### 2. Web
 
 ```bash
 cd frontend
-copy .env.example .env
 npm install
-npm run dev
+copy .env.example .env.local
+npm run dev                       # http://localhost:3000
 ```
 
-Open `http://localhost:5173` (Vite inapeleka `/api` kwa backend iliyo `127.0.0.1:8000`).
+Kivinjari kinaita `/api/...` kwenye Next.js, nayo inapeleka maombi kwa FastAPI (`API_PROXY_TARGET`),
+hivyo hakuna tatizo la CORS na web na API zinaonekana kama anwani moja.
 
-### Mobile (Android)
+### 3. App ya simu (APK)
 
 ```bash
 cd mobile
 npm install
-npx expo start
-```
-
-Bonyeza `a` ili kuendesha kwenye Android emulator. Kuunda APK ya testing:
-
-```bash
-npm install -g eas-cli
 eas build -p android --profile preview
 ```
 
-### Backend
+Weka APK kwenye `frontend/public/downloads/yesaya-ministry.apk` (au weka link ya nje kwenye
+`NEXT_PUBLIC_APK_URL`, mf. GitHub Releases). Watu wataipakua kupitia ukurasa wa **/download**.
+App inaangalia `/api/health/` na kumwonyesha mtumiaji toleo jipya likitoka
+(`LATEST_APP_VERSION` na `APK_DOWNLOAD_URL` kwenye `.env` ya backend).
+
+## Tests
 
 ```bash
-cd backend
-copy .env.example .env
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py seed_defaults
-python manage.py createsuperuser
-python manage.py runserver
+cd backend && .venv\Scripts\python -m pytest      # API: auth, ruhusa, matoleo, demo
+cd frontend && npm run typecheck && npm run build
 ```
 
-API will be at `http://localhost:8000/api/`.
+## Roles
 
-### Database Setup
+| Role | Anaweza |
+|------|---------|
+| Super Admin | Kila kitu |
+| Jimbo Admin | Jimbo zima: mitaa, makanisa, watumiaji, aina za matoleo, kumbukumbu |
+| Mtaa Leader | Makanisa ya mtaa wake na taarifa zake |
+| Church Leader | Taarifa za uinjilisti na matoleo za kanisa lake |
+| Viewer | Kusoma tu |
 
-The initial migration is included. To create the database tables:
+## Lugha Mbili (Kiswahili / English)
 
-```bash
-cd backend
-python manage.py migrate
-```
+- **Web:** kitufe cha `SW | EN` kiko juu ya kila ukurasa na kwenye **Wasifu**. Maandishi yote yako kwenye
+  `frontend/src/i18n/sw.ts` na `en.ts` (TypeScript inahakikisha zina funguo zilezile).
+- **App ya simu:** kitufe kiko kwenye Login na Wasifu; maandishi yako `mobile/src/i18n/`.
+- **API:** inajibu kwa lugha ya header `Accept-Language` (`sw` ni default). Ujumbe wote uko kwenye
+  `backend/app/core/i18n.py`. Kuongeza ujumbe mpya: weka ufunguo wenye Kiswahili na English, kisha tumia `t("ufunguo")`.
 
-If you ever change the models, regenerate migrations with:
+## Kusakinisha Kwenye Kila Kifaa (PWA)
 
-```bash
-python manage.py makemigrations
-python manage.py migrate
-```
+Web system inasakinishwa kama app kutoka ukurasa wa **/download**:
 
-After installing dependencies, run the validation checks:
+| Kifaa | Jinsi |
+|-------|-------|
+| Android | APK (`frontend/public/downloads/yesaya-ministry.apk`) au "Sakinisha App" kwenye Chrome |
+| iPhone / iPad | Safari → Share → "Add to Home Screen" |
+| Windows / Mac / Linux | Chrome au Edge → "Sakinisha App" (Mac Safari: File → Add to Dock) |
 
-```bash
-python manage.py check
-python manage.py test core
-```
+Kusakinisha kunahitaji **https://** (au `localhost`). Icons zinatengenezwa upya kwa
+`node scripts/generate-pwa-icons.mjs` (ndani ya `frontend/`).
 
-Majaribio (`backend/core/tests.py`) yanahakiki login, usajili wa Jimbo→Mtaa→Kanisa, mgawanyo wa matoleo, ruhusa za kila role, soft delete na ripoti.
+## Location (hiari)
 
-> **Kumbuka:** Kwenye kompyuta hii PostgreSQL haijasakinishwa, hivyo `backend/.env` inatumia SQLite (`backend/db.sqlite3`). Nenosiri la Postgres lenye `@` liandikwe `%40` ndani ya `DATABASE_URL`.
+Mtumiaji akiruhusu, latitude/longitude zinahifadhiwa wakati wa kuingia na kuhifadhi taarifa
+(headers `X-Location-Lat` / `X-Location-Lng`). Inaweza kuzimwa kwenye **Wasifu**.
 
-## Default Admin
+## Nyaraka Zaidi
 
-Create a superuser via `python manage.py createsuperuser`, then log in through the frontend.
-
-## Location Tracking (Optional)
-
-The system can record the user's latitude/longitude when:
-- Logging in
-- Creating/updating an Evangelism record
-- Creating/updating an Offering
-
-It is **optional**. Users can toggle "Tumia location" in the login form or via their profile. When disabled, records are saved without coordinates.
-
-Captured coordinates are stored in:
-- `User.last_login_latitude / last_login_longitude`
-- `EvangelismRecord.latitude / longitude`
-- `Offering.latitude / longitude`
-- `AuditLog.latitude / longitude`
-
-## Lint / Type Errors
-
-If you see missing module errors in the IDE, run `npm install` in the `frontend` folder so the IDE can resolve dependencies.
-
-## Deployment (Test Server)
-
-Backend inaweza kuhifadhiwa kwenye **Render** bila malipo:
-
-1. Sajili akaunti kwenye [render.com](https://render.com)
-2. Unda **Blueprint** kutoka `backend/render.yaml`
-3. Render itaanzisha:
-   - Web service ya Django
-   - PostgreSQL database ya bila malipo
-4. Hakikisha `DATABASE_URL`, `SECRET_KEY`, na `ALLOWED_HOSTS zimesetwa
-5. Baada ya deploy, API itapatikana kwenye `https://yesaya-ministry-api.onrender.com/api`
-
-Pia unaweza kutumia `build.sh` kwa build scripts:
-
-```bash
-cd backend
-chmod +x build.sh
-```
-
-## Phases
-
-1. UI/UX Design & Frontend Shell
-2. Core Modules (Mitaa, Churches, Evangelism, Offerings)
-3. Reporting & PDF Export
-4. Users, Roles, Audit Logs
-5. Backup, Notifications, Deployment
+- [ARCHITECTURE.md](ARCHITECTURE.md) — muundo wa code na tabaka zake
+- [docs/HOSTING.md](docs/HOSTING.md) — kuweka mfumo mtandaoni
+- [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) — flow za kazi, API, app ya simu
 
 ## License
 
