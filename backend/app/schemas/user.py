@@ -78,6 +78,7 @@ class UserOut(BaseModel):
     is_active: bool
     use_location: bool
     must_change_password: bool
+    tour_completed: bool = False
     photo_version: str | None
     last_login: datetime | None
     last_login_latitude: Decimal | None
@@ -104,6 +105,7 @@ class UserOut(BaseModel):
             is_active=user.is_active,
             use_location=user.use_location,
             must_change_password=user.must_change_password,
+            tour_completed=bool(user.tour_completed),
             photo_version=photo_version(user),
             last_login=user.last_login,
             last_login_latitude=user.last_login_latitude,

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { ChevronDown, KeyRound, LogOut, UserCircle } from "lucide-react"
+import { ChevronDown, Compass, KeyRound, LogOut, UserCircle } from "lucide-react"
+import { startOnboardingTour } from "@/components/onboarding/onboarding-tour"
 import { UserAvatar } from "@/components/shared/user-avatar"
 import { useAuth } from "@/providers/auth-provider"
 import { useI18n } from "@/providers/language-provider"
@@ -58,6 +59,17 @@ export function UserMenu() {
           <div className="p-1">
             <MenuLink href="/profile" icon={UserCircle} label={t.nav.profile} onSelect={() => setOpen(false)} />
             <MenuLink href="/profile#password" icon={KeyRound} label={t.profile.changePassword} onSelect={() => setOpen(false)} />
+            <button
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                startOnboardingTour()
+              }}
+              className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-navy-700 hover:bg-muted"
+            >
+              <Compass className="h-4 w-4" />
+              {t.tour.replay}
+            </button>
           </div>
           <div className="border-t p-1">
             <button

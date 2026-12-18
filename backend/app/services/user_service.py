@@ -131,6 +131,14 @@ class UserService(BaseService):
 
     # ---------- Mtumiaji mwenyewe ----------
 
+    def complete_tour(self) -> User:
+        """Mwongozo wa mara ya kwanza umeonekana (au umerukwa): usionyeshwe tena, hata kwenye kifaa kingine."""
+        user = self.me()
+        if not user.tour_completed:
+            user.tour_completed = True
+            self.db.commit()
+        return user
+
     def update_profile(self, data: ProfileUpdate) -> User:
         user = self.me()
         changes = data.model_dump(exclude_unset=True)

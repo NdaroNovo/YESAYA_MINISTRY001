@@ -49,6 +49,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                     <Link
                       key={item.href}
                       href={item.href}
+                      data-tour={`nav:${item.href}`}
                       onClick={onClose}
                       className={cn(
                         "relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[0.8125rem] transition-colors",

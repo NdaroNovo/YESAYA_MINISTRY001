@@ -60,3 +60,11 @@ def test_admin_password_reset_forces_change(admin_api, make_user):
     assert login["user"]["must_change_password"] is True
     same = admin_api.post("/api/change-password/", {"current_password": "Mpya#Siri2027", "new_password": "Mpya#Siri2027"})
     assert same.status_code == 400
+
+
+def test_first_login_tour_is_shown_once(admin_api):
+    assert admin_api.get("/api/users/me/").json()["tour_completed"] is False
+    done = admin_api.post("/api/users/me/tour-complete/", {})
+    assert done.status_code == 200, done.text
+    assert done.json()["tour_completed"] is True
+    assert admin_api.get("/api/users/me/").json()["tour_completed"] is True

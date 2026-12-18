@@ -33,6 +33,8 @@ export interface User {
   is_active: boolean
   use_location: boolean
   must_change_password: boolean
+  /** Ameshaona mwongozo wa hatua za kuanza (unaoonyeshwa mara ya kwanza tu) */
+  tour_completed: boolean
   photo_version: string | null
   last_login: string | null
 }

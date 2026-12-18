@@ -46,6 +46,8 @@ export const profileService = {
   update: (changes: ProfileChanges) => api.patch<User>("/users/me/", changes),
   uploadPhoto: (dataUrl: string) => api.put<User>("/users/me/photo/", { image: dataUrl }),
   removePhoto: () => api.delete("/users/me/photo/"),
+  /** Mwongozo wa mara ya kwanza umeonekana: usionyeshwe tena (kwenye kifaa chochote) */
+  completeTour: () => api.post<User>("/users/me/tour-complete/", {}),
   /** Picha ya mtumiaji yeyote anayeruhusiwa kumwona (inahitaji token, hivyo inapakuliwa kama Blob). */
   photo: (userId: number, version: string) => api.getBlob(`/users/${userId}/photo/`, { v: version }),
 }

@@ -37,6 +37,11 @@ def update_profile(body: ProfileUpdate, service: UserService = Service):
     return UserOut.from_model(service.update_profile(body))
 
 
+@router.post("/me/tour-complete/", response_model=UserOut)
+def complete_tour(service: UserService = Service):
+    return UserOut.from_model(service.complete_tour())
+
+
 @router.put("/me/photo/", response_model=UserOut)
 def upload_own_photo(body: PhotoUpload, service: UserService = Service):
     return UserOut.from_model(service.set_photo(service.current_user.id, body.image))

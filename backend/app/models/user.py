@@ -32,6 +32,8 @@ class User(TimestampMixin, Base):
     username: Mapped[str] = mapped_column(String(150), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    #: Ameshaona (au ameruka) mwongozo wa hatua za kuanza unaoonyeshwa mara ya kwanza anapoingia
+    tour_completed: Mapped[bool] = mapped_column(Boolean, default=False)
     full_name: Mapped[str] = mapped_column(String(255), default="")
     email: Mapped[str] = mapped_column(String(254), default="")
     phone: Mapped[str] = mapped_column(String(20), default="")

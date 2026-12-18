@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { OnboardingTour } from "@/components/onboarding/onboarding-tour"
 import { LoadingState } from "@/components/shared/page-parts"
 import { useAuth } from "@/providers/auth-provider"
 import { Header } from "./header"
@@ -41,6 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Header onToggleSidebar={() => setSidebarOpen((open) => !open)} />
         <main className="mx-auto max-w-[96rem] space-y-4 p-3 pb-10 md:p-5 print:p-0">{children}</main>
       </div>
+      <OnboardingTour onSidebarChange={setSidebarOpen} />
     </div>
   )
 }

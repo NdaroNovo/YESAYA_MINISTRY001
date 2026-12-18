@@ -23,8 +23,12 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
         <p className="truncate text-sm font-medium text-navy-600">{navItem ? t.nav[navItem.labelKey] : appConfig.name}</p>
       </div>
       <div className="flex items-center gap-1.5">
-        <LanguageSwitcher />
-        <UserMenu />
+        <div data-tour="language">
+          <LanguageSwitcher />
+        </div>
+        <div data-tour="user-menu">
+          <UserMenu />
+        </div>
       </div>
     </header>
   )

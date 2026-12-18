@@ -23,7 +23,7 @@ export function PeriodFilter({ value, onChange, className }: { value: PeriodValu
   }
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    <div data-tour="period" className={cn("flex flex-wrap items-center gap-2", className)}>
       <div role="tablist" aria-label={p.label} className="inline-flex rounded-md border bg-slate-50 p-0.5">
         {PERIOD_PRESETS.map((preset) => (
           <button
